@@ -12,7 +12,7 @@ int ExportDbCommand::Execute()
 
     AccountDb &db = app_.GetDb();
 
-    int rc;
+    int rc = 0;
     if (!db.ReadDb(&rc))
     {
         return rc;

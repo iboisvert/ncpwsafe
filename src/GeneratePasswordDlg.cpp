@@ -66,7 +66,7 @@ DialogResult GeneratePasswordDlg::Show(WINDOW *parent)
     update_panels();
     doupdate();
 
-    DialogResult result;
+    DialogResult result = DialogResult::CANCEL;
     {
         ScopedResizeHandler resize_handler(app_, [this]() { OnResize(); });
         result = ProcessInput();
@@ -98,7 +98,7 @@ static constexpr int DLG_NLINES = 4, DLG_NCOLS = MAX_PASSWORD_LENGTH;
 
 WINDOW *GeneratePasswordDlg::NewWindow() const
 {
-    int beg_y, beg_x, max_y, max_x;
+    int beg_y = 0, beg_x = 0, max_y = 0, max_x = 0;
     getbegyx(parent_win_, beg_y, beg_x);
     getmaxyx(parent_win_, max_y, max_x);
     beg_y = std::max(0, (max_y + beg_y - DLG_NLINES) / 2);
@@ -164,7 +164,7 @@ void GeneratePasswordDlg::EndTUI()
 DialogResult GeneratePasswordDlg::ProcessInput()
 {
     DialogResult retval = DialogResult::CANCEL;
-    int ch;
+    int ch = 0;
     while ((ch = ReadKey(win_)) != ERR)
     {
         switch (ch)

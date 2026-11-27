@@ -614,7 +614,7 @@ DialogResult AccountsWin::Show()
     update_panels();
     doupdate();
 
-    DialogResult result;
+    DialogResult result = DialogResult::CANCEL;
     {
         ScopedResizeHandler resize_handler(app_, [this]() { OnResize(); });
         result = ProcessInput();
@@ -636,7 +636,7 @@ DialogResult AccountsWin::ProcessInput()
 {
     bool read_only = app_.GetDb().ReadOnly();
     DialogResult result = DialogResult::CANCEL;
-    int c;
+    int c = 0;
     while ((c = ReadKey(win_)) != ERR)
     {
         if (c != KEY_RESIZE)

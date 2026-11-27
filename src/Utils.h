@@ -43,7 +43,7 @@ int ReadKey(WINDOW *win, wchar_t &wch);
 /** `ReadKey()` for windows that only need function keys and ASCII characters */
 inline int ReadKey(WINDOW *win)
 {
-    wchar_t wch;
+    wchar_t wch = 0;
     return ReadKey(win, wch);
 }
 

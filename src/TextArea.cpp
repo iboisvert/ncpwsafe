@@ -8,7 +8,7 @@
 static size_t CharLen(std::string_view s, size_t pos)
 {
     std::mbstate_t state{};
-    wchar_t wc;
+    wchar_t wc = 0;
     const size_t n = std::mbrtowc(&wc, s.data() + pos, s.size() - pos, &state);
     if (n == static_cast<size_t>(-1) || n == static_cast<size_t>(-2) || n == 0)
     {
@@ -311,7 +311,7 @@ bool TextArea::Up(int width)
     {
         return false;
     }
-    int row, col;
+    int row = 0, col = 0;
     CursorPosition(width, row, col);
     MoveToColumn(rows, r - 1, col);
     return true;
@@ -325,7 +325,7 @@ bool TextArea::Down(int width)
     {
         return false;
     }
-    int row, col;
+    int row = 0, col = 0;
     CursorPosition(width, row, col);
     MoveToColumn(rows, r + 1, col);
     return true;

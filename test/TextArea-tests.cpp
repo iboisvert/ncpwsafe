@@ -163,7 +163,7 @@ TEST_F(TextAreaTest, LayoutWrapsWideCharacters)
 {
     // A wide character that doesn't fit starts the next row
     EXPECT_EQ((std::vector<std::string>{"a日", "本語"}), Rows(TextArea("a日本語"), 4));
-    int row, col;
+    int row = 0, col = 0;
     TextArea area("ab\n日本");
     area.Right();
     area.Down(10);
@@ -200,7 +200,7 @@ TEST_F(TextAreaTest, UpStaysOnTheRowAboveAtItsEnd)
 {
     TextArea area("abcdefgh");
     area.End();  // Column 4 of "efgh"
-    int row, col;
+    int row = 0, col = 0;
     area.CursorPosition(4, row, col);
     EXPECT_EQ(1, row);
     EXPECT_EQ(4, col);
