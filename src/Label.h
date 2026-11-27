@@ -83,8 +83,8 @@ private:
         return x;
     }
     WINDOW *win_ = nullptr;
-    int m_y, m_x;
-    int m_width;
+    int m_y = 0, m_x = 0;
+    int m_width = 0;
     attr_t m_attrs = A_NORMAL;
-    int m_justification;
+    int m_justification = JUSTIFY_LEFT;
 };

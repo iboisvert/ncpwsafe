@@ -53,7 +53,7 @@ static const char *XCLIP = "/usr/bin/xclip";
 static int CopyTextToClipboardUnix(const std::string &text)
 {
     constexpr unsigned READ = 0, WRITE = 1;
-    struct stat sb;
+    struct stat sb = {};
 
     const char *env_display = getenv("DISPLAY");
     if (env_display == NULL || *env_display == 0)

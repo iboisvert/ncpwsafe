@@ -42,7 +42,7 @@ private:
     PWSafeApp &app_;
     PasswordPolicy m_pwPolicy;
     std::string password_;
-    int save_cursor_;
+    int save_cursor_ = 0;
     size_t m_pwPolicyFlagsIndex;
     size_t m_pwPolicyLength;
 

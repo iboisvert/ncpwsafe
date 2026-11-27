@@ -30,7 +30,7 @@ int64_t IdleClockMs()
 #else
     const clockid_t clock_id = CLOCK_MONOTONIC;
 #endif
-    struct timespec ts;
+    struct timespec ts = {};
     if (clock_gettime(clock_id, &ts) != 0)
     {
         clock_gettime(CLOCK_MONOTONIC, &ts);

@@ -26,7 +26,7 @@ struct FilesystemMock : public Filesystem
         // Empty
     }
 
-    bool exists_retval;
+    bool exists_retval = false;
     mutable std::filesystem::path exists_arg;
     bool Exists(const std::filesystem::path &arg) const
     {

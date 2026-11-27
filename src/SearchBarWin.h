@@ -71,5 +71,5 @@ private:
     FORM *form_ = nullptr;
     WINDOW *form_win_ = nullptr;
     FIELD *fields_[2];
-    int save_cursor_;
+    int save_cursor_ = 0;
 };

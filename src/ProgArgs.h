@@ -95,6 +95,7 @@ struct ProgArgs
     /** Init options to defaults */
     ProgArgs() :
         command_(DEFAULT_COMMAND),
+        force_(DEFAULT_FORCE),
         read_only_(DEFAULT_READ_ONLY),
         generate_language_(DEFAULT_GENERATE_LANGUAGE),
         generate_group_count_(DEFAULT_GENERATE_GROUP_COUNT),
