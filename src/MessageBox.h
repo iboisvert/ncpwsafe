@@ -18,7 +18,7 @@ extern bool DefaultMessageBoxKeyHandler(int ch, DialogResult &result);
 class MessageBox
 {
 public:
-    MessageBox(PWSafeApp &app): app_(app)
+    explicit MessageBox(PWSafeApp &app): app_(app)
     {
     }
 

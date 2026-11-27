@@ -53,7 +53,7 @@ public:
      * \note
      * If file `pathname` does not exist, it is quietly ignored
     */
-    Prefs(const std::string &pathname): Prefs()
+    explicit Prefs(const std::string &pathname): Prefs()
     {
         ReadPrefs(pathname);
     }

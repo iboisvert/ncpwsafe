@@ -653,8 +653,8 @@ int main(int argc, char *argv[])
     }
 
     PWSafeApp app;
-    app.Init(input_args);
-    // The password has been copied to the app, wipe this copy
+    app.Init(ProgArgs(input_args));
+    // The passwords have been copied to the app, wipe these copies
     if (input_args.password_) ZeroString(*input_args.password_);
     const ProgArgs &args = app.GetArgs();
 

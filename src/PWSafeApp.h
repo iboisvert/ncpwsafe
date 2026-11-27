@@ -25,7 +25,7 @@ public:
     /** NCPWSAFE_APPNAME " " NCPWSAFE_VERSION */
     static const char *APPNAME_VERSION;
 
-    PWSafeApp(Filesystem &filesystem = Filesystem::instance) : 
+    explicit PWSafeApp(Filesystem &filesystem = Filesystem::instance) : 
         prefs_(Prefs::Instance()),
         filesystem_(filesystem)
     { }

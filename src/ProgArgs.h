@@ -107,7 +107,7 @@ struct ProgArgs
         // Empty
     }
 
-    ProgArgs(const InputProgArgs &src) :
+    explicit ProgArgs(const InputProgArgs &src) :
         ProgArgs()
     {
         prog_name_ = src.prog_name_;

@@ -9,7 +9,7 @@ class Dialog;
 class ChangePasswordDlg
 {
 public:
-    ChangePasswordDlg(PWSafeApp &app);
+    explicit ChangePasswordDlg(PWSafeApp &app);
     /** Zeroes the password */
     ~ChangePasswordDlg();
 

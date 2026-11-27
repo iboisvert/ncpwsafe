@@ -10,7 +10,7 @@
 class GeneratePasswordDlg
 {
 public:
-    GeneratePasswordDlg(PWSafeApp &app);
+    explicit GeneratePasswordDlg(PWSafeApp &app);
     /** Zeroes the password */
     ~GeneratePasswordDlg();
 
