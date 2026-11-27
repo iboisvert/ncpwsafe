@@ -37,6 +37,8 @@ struct Filesystem
 {
     static Filesystem instance;
 
+    virtual ~Filesystem() = default;
+
     virtual std::filesystem::path Canonical(const std::filesystem::path &pathname, std::error_code &ec) const
     {
         return fs::Canonical(pathname, ec);
