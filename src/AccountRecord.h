@@ -106,7 +106,7 @@ public:
      */
     bool FieldContainsCaseInsensitive(uint8_t field_type, const std::string &substr) const;
 
-    friend void swap(AccountRecord &src, AccountRecord &dst)
+    friend void swap(AccountRecord &src, AccountRecord &dst) noexcept
     {
         using std::swap;
         swap(src.fields_, dst.fields_);
