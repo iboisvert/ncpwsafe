@@ -68,6 +68,16 @@ jobs:
       run: |
         "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" >> $env:GITHUB_ENV
 
+    - name: Install tmux for the TUI tests
+      # MSYS2's tmux hosts the native ncpwsafe.exe through a pseudo console.
+      # release: false uses the runner's own MSYS2 in C:\msys64, where
+      # test/e2e/CMakeLists.txt looks for tmux
+      uses: msys2/setup-msys2@v2
+      with:
+        release: false
+        update: false
+        install: tmux
+
     - name: Configure CMake
       # Installs dependencies from vcpkg.json in manifest mode.
       run: cmake --preset=${{ matrix.preset }} -DNCPWSAFE_WARNINGS_AS_ERRORS=ON -DNCPWSAFE_CLANG_TIDY=OFF
@@ -92,7 +102,7 @@ jobs:
       run: cmake --build --preset=${{ matrix.preset }} -- -k 0
 
     - name: Test
-      run: ctest --preset=${{ matrix.preset }}
+      run: ctest --preset=${{ matrix.preset }} --output-on-failure
 
     # upload-artifact needs every path under one directory, and VCPKG_ROOT (C:) isn't
     # under the workspace (D:): copy vcpkg's build logs into the workspace first

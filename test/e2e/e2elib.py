@@ -12,9 +12,10 @@ Every test runs in its own temporary directory, which is also $HOME (and,
 on Windows, %USERPROFILE% and %APPDATA%), so the preferences file and
 database backups never touch the real home directory.
 
-The CLI tests run on Linux and Windows. The TUI tests need tmux, so they
-only run on Linux, and are skipped on Windows. The tests of the password
-prompts need a pseudo-terminal (`TerminalApp`), and are skipped on Windows.
+The CLI tests run on Linux and Windows. The TUI tests need tmux: on
+Windows, MSYS2's tmux, which hosts the native ncpwsafe.exe through a pseudo
+console (see tmuxdriver). The tests of the password prompts need a
+pseudo-terminal (`TerminalApp`), and are skipped on Windows.
 """
 
 import csv
@@ -380,11 +381,7 @@ class TuiTestCase(E2ETestCase):
 
 
 def require_tmux():
-    """Exit 77 (skipped) if tmux isn't available."""
-    if IS_WINDOWS:
-        # tmux can't host a native Windows console program
-        print("The TUI tests need tmux and don't run on Windows yet, skipping")
-        sys.exit(SKIP_EXIT_CODE)
+    """Exit 77 (skipped) if tmux isn't available (on Windows, MSYS2's tmux)."""
     if not os.environ.get("TMUX_BIN") or not Path(os.environ["TMUX_BIN"]).exists():
         print("tmux is not installed, skipping TUI tests")
         sys.exit(SKIP_EXIT_CODE)

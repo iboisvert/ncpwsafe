@@ -4,6 +4,7 @@ xclip is replaced by a stub (NCPWSAFE_XCLIP) that writes what it is given
 to a file, see e2elib.TuiTestCase.clipboard_stub().
 """
 import sys
+import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -12,6 +13,9 @@ import e2elib  # noqa: E402
 e2elib.require_tmux()
 
 
+# On Windows, ncpwsafe copies to the Windows clipboard rather than running xclip,
+# so the NCPWSAFE_XCLIP stub these tests read never runs
+@unittest.skipIf(e2elib.IS_WINDOWS, "copies to the Windows clipboard, not through the xclip stub")
 class ClipboardTest(e2elib.TuiTestCase):
 
     def clipboard(self):
