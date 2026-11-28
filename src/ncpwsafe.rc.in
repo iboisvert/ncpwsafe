@@ -1,6 +1,6 @@
 // The file properties of ncpwsafe.exe, which Explorer shows (Properties > Details).
 // configure_file() in src/CMakeLists.txt fills in the values from CMakeLists.txt.
-#pragma code_page(65001)  // UTF-8, for the copyright sign
+#pragma code_page(65001)  // UTF-8: the values may have non-ASCII text, such as ©
 
 #include <winver.h>
 

@@ -1,5 +1,6 @@
 """CLI: the Windows file properties of ncpwsafe.exe (src/ncpwsafe.rc.in), as Explorer shows them."""
 import ctypes
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -81,10 +82,12 @@ class WindowsFilePropertiesTest(e2elib.E2ETestCase):
         self.assertEqual(self.info.string("Comments"), "https://github.com/iboisvert/ncpwsafe")
 
     def test_copyright(self):
-        # The © must survive the resource compiler (#pragma code_page(65001) in the .rc)
-        self.assertRegex(self.info.string("LegalCopyright") or "",
-                         r"^Copyright © 2020-\d{4} Ian Boisvert$")
-        self.assertEqual(self.info.string("CompanyName"), "Ian Boisvert")
+        # NCPWSAFE_AUTHOR and NCPWSAFE_COPYRIGHT in CMakeLists.txt, passed on by CTest
+        author = os.environ.get("NCPWSAFE_AUTHOR")
+        copyright_ = os.environ.get("NCPWSAFE_COPYRIGHT")
+        self.assertTrue(author and copyright_, "run the tests with ctest")
+        self.assertEqual(self.info.string("LegalCopyright"), copyright_)
+        self.assertEqual(self.info.string("CompanyName"), author)
 
 
 if __name__ == "__main__":
