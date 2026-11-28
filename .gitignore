@@ -33,3 +33,6 @@ lib/
 
 # Test outputs
 Testing/
+
+# Python bytecode from running the end-to-end tests
+__pycache__/
