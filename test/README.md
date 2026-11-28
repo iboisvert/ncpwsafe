@@ -44,6 +44,12 @@ Some TUI tests are skipped on Windows:
 - `tui.save_error`: Windows lets a read-only directory be written to, so
   saving doesn't fail.
 
+And some TUI tests are expected to fail on Windows (`expected_failure_if(IS_WINDOWS)`),
+because of Windows bugs recorded in [ISSUES.md](../docs/ISSUES.md): typing a
+non-ASCII character makes ncpwsafe exit (two `tui.unicode` tests), and wide
+characters are measured as one column (`tui.edit`'s
+`test_notes_wrap_long_lines`).
+
 The CLI tests that answer password prompts are skipped too, because they
 need a pseudo-terminal (see [Password prompts](#password-prompts)).
 

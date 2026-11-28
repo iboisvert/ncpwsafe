@@ -380,6 +380,9 @@ class EditTest(e2elib.TuiTestCase):
         app.wait_for("View Account")
         self.assertEqual(self.notes_rows(app), ["one", "two", "three"])
 
+    # On Windows, DisplayWidth() counts every character as one column, so the
+    # wide characters aren't wrapped (docs/ISSUES.md)
+    @e2elib.expected_failure_if(e2elib.IS_WINDOWS)
     def test_notes_wrap_long_lines(self):
         # 24 wide characters take 48 columns: 20 on the first row of 40 columns
         app, _, _ = self.open_db(spec="roundtrip")
