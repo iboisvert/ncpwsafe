@@ -4,7 +4,6 @@
 	"name": "ncpwsafe",
 	"build": {
 		// Path is relative to the devcontainer.json file.
-		// Dockerfile.fedora is an alternative with the same toolset.
 		"dockerfile": "Dockerfile.ubuntu"
 	},
 
@@ -14,6 +13,25 @@
 	"mounts": [
 		"type=bind,src=${localWorkspaceFolder}/../libpwsafe,dst=/workspaces/libpwsafe"
 	],
+
+	// clangd (installed by the Dockerfile) for code navigation and the .clang-tidy checks
+	// in the editor. It reads build/compile_commands.json, written when a preset is configured.
+	// CMake Tools configures, builds and tests with the presets in CMakePresets.json.
+	"customizations": {
+		"vscode": {
+			"extensions": [
+				"llvm-vs-code-extensions.vscode-clangd",
+				"ms-vscode.cmake-tools",
+				"ms-vscode.cpptools"
+			]
+		}
+	},
+
+	// Forwards the GitHub CLI token from the host environment at container start,
+	// so it is never stored in the repo or the image.
+	"remoteEnv": {
+		"GH_TOKEN": "${localEnv:GH_TOKEN}"
+	},
 
 	"remoteUser": "vscode"
 }
