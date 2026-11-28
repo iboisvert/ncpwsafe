@@ -189,7 +189,7 @@ private:
     Callback validate_callback_;
     Callback discard_changes_callback_;
     std::map<DialogFieldId, std::string> values_;
-    int max_field_width_;
+    int max_field_width_ = 0;
     /** Rows taken by the fields and section headings */
     int content_rows_ = 0;
     /** The row of each section heading, and its title */

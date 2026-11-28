@@ -35,7 +35,10 @@ inline bool Remove(const std::filesystem::path &p, std::error_code &ec)
 // This class exists so it can be mocked in tests
 struct Filesystem
 {
-    static Filesystem instance;
+    /** The real filesystem, built on first use and never destroyed */
+    static Filesystem &Instance();
+
+    virtual ~Filesystem() = default;
 
     virtual std::filesystem::path Canonical(const std::filesystem::path &pathname, std::error_code &ec) const
     {

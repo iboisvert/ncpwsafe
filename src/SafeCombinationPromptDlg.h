@@ -9,7 +9,7 @@ class Dialog;
 class SafeCombinationPromptDlg
 {
 public:
-    SafeCombinationPromptDlg(PWSafeApp &app);
+    explicit SafeCombinationPromptDlg(PWSafeApp &app);
     /** Zeroes the password */
     ~SafeCombinationPromptDlg();
 

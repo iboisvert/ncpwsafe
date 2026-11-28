@@ -47,9 +47,14 @@ bool ReadPasswordFile(const std::string &pathname, std::string &password)
     result.reserve(256);
     char buf[256];
     bool eol = false;
-    size_t n;
-    while (!eol && (n = std::fread(buf, 1, sizeof(buf), f)) > 0)
+    // Don't read again after the end of the file or an error: a stream isn't defined for that
+    while (!eol && !std::feof(f))
     {
+        size_t n = std::fread(buf, 1, sizeof(buf), f);
+        if (std::ferror(f))
+        {
+            break;
+        }
         if (const char *nl = static_cast<const char *>(std::memchr(buf, '\n', n)))
         {
             n = static_cast<size_t>(nl - buf);
@@ -78,8 +83,8 @@ bool ReadPasswordFile(const std::string &pathname, std::string &password)
 
 void ZeroFieldsBuffer(FIELD **fields)
 {
-    int rows, cols;
-    char *cbuf;
+    int rows = 0, cols = 0;
+    char *cbuf = nullptr;
 
     for (FIELD *field = *fields; field != nullptr; ++fields, field = *fields)
     {
@@ -131,7 +136,7 @@ int DisplayWidth(std::string_view text)
     const char *p = text.data(), *end = text.data() + text.size();
     while (p < end)
     {
-        wchar_t wc;
+        wchar_t wc = 0;
         size_t n = std::mbrtowc(&wc, p, static_cast<size_t>(end - p), &state);
         if (n == static_cast<size_t>(-1) || n == static_cast<size_t>(-2))
         {
@@ -169,7 +174,7 @@ std::string FitText(std::string_view text, int width, const char *ellipsis)
     const char *p = text.data(), *end = text.data() + text.size();
     while (p < end)
     {
-        wchar_t wc;
+        wchar_t wc = 0;
         size_t n = std::mbrtowc(&wc, p, static_cast<size_t>(end - p), &state);
         int w = 1;
         if (n == static_cast<size_t>(-1) || n == static_cast<size_t>(-2))
@@ -190,6 +195,7 @@ std::string FitText(std::string_view text, int width, const char *ellipsis)
         used += w;
         p += n;
     }
+    // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
     std::string result(text.data(), static_cast<size_t>(p - text.data()));
     if (ellipsis_width <= width)
         result.append(ellipsis);
@@ -340,7 +346,7 @@ static int WaitForKey(WINDOW *win, wint_t &key)
 
 int ReadKey(WINDOW *win, wchar_t &wch)
 {
-    wint_t key;
+    wint_t key = 0;
     int rc = WaitForKey(win, key);
     if (rc == KEY_CODE_YES)
     {
@@ -365,7 +371,7 @@ std::string PrintableText(const char *text)
     const char *p = text, *end = text + strlen(text);
     while (p < end)
     {
-        wchar_t wc;
+        wchar_t wc = 0;
         size_t n = std::mbrtowc(&wc, p, static_cast<size_t>(end - p), &state);
         if (n == static_cast<size_t>(-1) || n == static_cast<size_t>(-2) || n == 0)
         {

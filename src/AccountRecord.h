@@ -19,16 +19,9 @@ public:
 
     AccountRecord() = default;
 
-    AccountRecord(const AccountRecord &src)
-    {
-        this->fields_ = src.fields_;
-    }
+    AccountRecord(const AccountRecord &src): fields_(src.fields_) { }
 
-    AccountRecord(std::initializer_list<value_type> fields):
-        fields_(fields)
-    {
-        // empty
-    }
+    AccountRecord(std::initializer_list<value_type> fields): fields_(fields) { }
 
     /** Returns `true` if any field has been modified */
     bool IsDirty() const
@@ -106,7 +99,7 @@ public:
      */
     bool FieldContainsCaseInsensitive(uint8_t field_type, const std::string &substr) const;
 
-    friend void swap(AccountRecord &src, AccountRecord &dst)
+    friend void swap(AccountRecord &src, AccountRecord &dst) noexcept
     {
         using std::swap;
         swap(src.fields_, dst.fields_);

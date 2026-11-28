@@ -53,7 +53,7 @@ static const char *XCLIP = "/usr/bin/xclip";
 static int CopyTextToClipboardUnix(const std::string &text)
 {
     constexpr unsigned READ = 0, WRITE = 1;
-    struct stat sb;
+    struct stat sb = {};
 
     const char *env_display = getenv("DISPLAY");
     if (env_display == NULL || *env_display == 0)
@@ -140,7 +140,7 @@ static int CopyTextToClipboardUnix(const std::string &text)
         env.push_back(NULL);
         // The environment is the user's own DISPLAY and HOME, which xclip needs, and the path
         // is XCLIP or NCPWSAFE_XCLIP (the test stub): there is nothing to sanitize
-        // NOLINTNEXTLINE(clang-analyzer-optin.taint.GenericTaint)
+        // NOLINTNEXTLINE(clang-analyzer-optin.taint.GenericTaint, cppcoreguidelines-pro-type-const-cast)
         execve(xclip_path, const_cast<char **>(args), const_cast<char **>(env.data()));
 
         // if we get here at all, exec failed, but we are in the child
@@ -614,7 +614,7 @@ DialogResult AccountsWin::Show()
     update_panels();
     doupdate();
 
-    DialogResult result;
+    DialogResult result = DialogResult::CANCEL;
     {
         ScopedResizeHandler resize_handler(app_, [this]() { OnResize(); });
         result = ProcessInput();
@@ -636,7 +636,7 @@ DialogResult AccountsWin::ProcessInput()
 {
     bool read_only = app_.GetDb().ReadOnly();
     DialogResult result = DialogResult::CANCEL;
-    int c;
+    int c = 0;
     while ((c = ReadKey(win_)) != ERR)
     {
         if (c != KEY_RESIZE)

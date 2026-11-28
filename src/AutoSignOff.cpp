@@ -30,7 +30,7 @@ int64_t IdleClockMs()
 #else
     const clockid_t clock_id = CLOCK_MONOTONIC;
 #endif
-    struct timespec ts;
+    struct timespec ts = {};
     if (clock_gettime(clock_id, &ts) != 0)
     {
         clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -104,13 +104,13 @@ bool ParseAutoSignOff(const std::string &value, long &seconds)
         switch (std::tolower(static_cast<unsigned char>(text[unit_pos])))
         {
         case 's':
-            multiplier = 1;
+            multiplier = 1L;
             break;
         case 'm':
-            multiplier = 60;
+            multiplier = 60L;
             break;
         case 'h':
-            multiplier = 60 * 60;
+            multiplier = 60L * 60;
             break;
         default:
             return false;

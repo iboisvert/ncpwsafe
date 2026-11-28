@@ -70,6 +70,6 @@ private:
     PANEL *panel_ = nullptr;
     FORM *form_ = nullptr;
     WINDOW *form_win_ = nullptr;
-    FIELD *fields_[2];
-    int save_cursor_;
+    FIELD *fields_[2] = {nullptr, nullptr};
+    int save_cursor_ = 0;
 };

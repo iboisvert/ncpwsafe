@@ -13,7 +13,7 @@ class GeneratePasswordCommand
     PWSafeApp &app_;
 
 public:
-    GeneratePasswordCommand(PWSafeApp &app) : app_(app) {}
+    explicit GeneratePasswordCommand(PWSafeApp &app) : app_(app) {}
     /** Generate passwords to stdout */
     std::vector<std::string> Execute();
 };

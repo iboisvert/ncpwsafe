@@ -69,7 +69,7 @@ bool IsStopSignal(int sig)
  */
 class ScopedSignalCatcher
 {
-    struct sigaction saved_[CAUGHT_SIGNAL_COUNT];
+    struct sigaction saved_[CAUGHT_SIGNAL_COUNT] = {};
     bool installed_[CAUGHT_SIGNAL_COUNT] = {};
 
 public:
@@ -77,8 +77,7 @@ public:
     {
         for (size_t i = 0; i < CAUGHT_SIGNAL_COUNT; ++i)
             caught[i] = 0;
-        struct sigaction sa;
-        std::memset(&sa, 0, sizeof(sa));
+        struct sigaction sa = {};
         sa.sa_handler = OnSignal;
         sigemptyset(&sa.sa_mask);
         for (size_t i = 0; i < CAUGHT_SIGNAL_COUNT; ++i)
@@ -114,7 +113,7 @@ public:
  */
 class ScopedSignalBlock
 {
-    sigset_t saved_;
+    sigset_t saved_ = {};
 
 public:
     ScopedSignalBlock()
@@ -244,7 +243,7 @@ PasswordPromptResult PromptForPassword(const char *prompt, std::string &password
 {
     // The terminal's settings before the first prompt, which the prompt goes back to,
     // also when it starts again after the process is stopped
-    struct termios original;
+    struct termios original = {};
     bool have_original = false;
 
     for (;;)
@@ -255,7 +254,7 @@ PasswordPromptResult PromptForPassword(const char *prompt, std::string &password
             // ENXIO: the process has no controlling terminal
             return PasswordPromptResult::NO_TERMINAL;
         }
-        struct termios current;
+        struct termios current = {};
         if (tcgetattr(fd, &current) != 0)
         {
             int saved_errno = errno;

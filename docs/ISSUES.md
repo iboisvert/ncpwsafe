@@ -65,3 +65,32 @@ ignores the results of `fprintf()` and of the `fclose()` that flushes the file, 
 **Fix:** close the file explicitly at the end, check `ferror()` and the result of `fclose()`, and
 return an error (and remove the partial file) when either fails. A CLI test can export to
 `/dev/full` on Linux.
+
+## 4. Database backups bypass the injected `Filesystem`, so the tests can't check them
+
+**Severity:** Minor
+
+`PWSafeApp` takes a `Filesystem` so tests can mock it, but database backups only partly go
+through it:
+
+- `PWSafeApp::CleanBackups()` in `src/PWSafeApp.cpp` checks each backup recorded in the
+  preferences (`backup.0`, `backup.1`, ...) with `std::filesystem::status()` directly, and drops
+  the ones that aren't regular files. `Filesystem` has no `Status()` to mock.
+- `PWSafeApp::BackupDbImpl()` calls `Canonical(path, ec)`, but `FilesystemMock` in
+  `test/PWSafeApp-tests.cpp` overrides only `Canonical(path)`, so the tests run the real
+  `std::filesystem::canonical()` on the made-up backup path. It fails, and returns an empty path.
+
+So in `AppTest.TestBackupDb_DstDoesntExist` and `TestBackupDb_DstDoesExist`, `BackupDb()` records
+an empty pathname as `backup.0`, then `CleanBackups()` finds no such file and deletes the key
+again. The tests can check the copy, but not which backups end up in the preferences, nor the
+rotation that `backup-count` controls.
+
+The same code has a small bug of its own: when `Canonical(backup, ec)` fails, `BackupDbImpl()`
+assigns its empty result to `backup` (the comment says `// Ignore errors`), so it records an empty
+pathname instead of the uncanonicalized one. The next `CleanBackups()` then forgets that backup,
+and it is never rotated out.
+
+**Fix:** add `Status()` (or an `IsRegularFile()`) to `Filesystem` and use it in `CleanBackups()`,
+override `Canonical(path, ec)` in `FilesystemMock`, and keep the original path when canonicalizing
+fails. Then add unit tests that the backups are recorded in the injected `Prefs` and that
+`backup-count` removes the oldest.

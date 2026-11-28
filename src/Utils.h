@@ -13,7 +13,7 @@
 constexpr char KEY_ESC = 0x1B;
 inline constexpr char KEY_CTRL(char c)
 {
-    return c & 0x1f;
+    return static_cast<char>(c & 0x1f);
 }
 
 /**
@@ -43,7 +43,7 @@ int ReadKey(WINDOW *win, wchar_t &wch);
 /** `ReadKey()` for windows that only need function keys and ASCII characters */
 inline int ReadKey(WINDOW *win)
 {
-    wchar_t wch;
+    wchar_t wch = 0;
     return ReadKey(win, wch);
 }
 

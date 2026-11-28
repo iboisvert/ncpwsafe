@@ -33,7 +33,7 @@ WINDOW *HelpWin::NewWindow() const
         text_width = std::max(text_width, key_width + MARGIN + DisplayWidth(Description(action)));
     }
 
-    int maxy, maxx, begy, begx;
+    int maxy = 0, maxx = 0, begy = 0, begx = 0;
     getmaxyx(parent_win_, maxy, maxx);
     getbegyx(parent_win_, begy, begx);
     const int nlines = std::min(static_cast<int>(actions_.size()) + 4, std::max(1, maxy));
@@ -106,7 +106,7 @@ void HelpWin::Show(WINDOW *parent)
 
     {
         ScopedResizeHandler resize_handler(app_, [this]() { OnResize(); });
-        int c;
+        int c = 0;
         while ((c = ReadKey(win_)) != ERR)
         {
             if (c == KEY_RESIZE)

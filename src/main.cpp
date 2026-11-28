@@ -140,6 +140,7 @@ static void Usage(const char *progName)
     // clang-format on
 }
 
+// NOLINTNEXTLINE(cert-dcl50-cpp)
 static bool Error(const char *fmt, ...)
 {
     std::va_list args;
@@ -353,7 +354,7 @@ static bool ParseArgs(int argc, char *const argv[], InputProgArgs &args)
         return true;
 
     int option_index = 0;
-    int c;
+    int c = 0;
     while ((c = getopt_long(argc, argv, "c:ho:rV", options, &option_index)) != -1)
     {
         switch (c)
@@ -373,14 +374,14 @@ static bool ParseArgs(int argc, char *const argv[], InputProgArgs &args)
         }
         case O_PASSWORD_COUNT: {
             assert(optarg);
-            char *pstr = optarg, *pend;
+            char *pstr = optarg, *pend = nullptr;
             args.generate_password_count_ = strtoul(pstr, &pend, 10);
             break;
         }
         case O_PASSWORD_POLICY: {
             assert(optarg);
             // A 1-based policy number, or a policy name. Anything else is rejected by ValidateArgs()
-            char *pstr = optarg, *pend;
+            char *pstr = optarg, *pend = nullptr;
             size_t policy = strtoul(pstr, &pend, 10);
             if (pend == pstr || *pend != '\0')
             {
@@ -452,6 +453,7 @@ static bool ParseArgs(int argc, char *const argv[], InputProgArgs &args)
             args.version_ = true;
             return true;
         }
+        default:
         case '?': {
             // Unknown argument
             return false;
@@ -653,8 +655,8 @@ int main(int argc, char *argv[])
     }
 
     PWSafeApp app;
-    app.Init(input_args);
-    // The password has been copied to the app, wipe this copy
+    app.Init(ProgArgs(input_args));
+    // The passwords have been copied to the app, wipe these copies
     if (input_args.password_) ZeroString(*input_args.password_);
     const ProgArgs &args = app.GetArgs();
 

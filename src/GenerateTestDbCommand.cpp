@@ -65,8 +65,8 @@ int GenerateTestDbCommand::Execute()
 
     RandomState rand;
 
-    const char **words;
-    size_t word_count;
+    const char **words = nullptr;
+    size_t word_count = 0;
     GetWordList(generate_lang_, &words, word_count);
 
     std::vector<std::string> groups(group_count_);
@@ -95,7 +95,7 @@ int GenerateTestDbCommand::Execute()
         db.Records().Save(rec);
     }
 
-    int rc;
+    int rc = 0;
     db.WriteDb(&rc);
 
     return rc;

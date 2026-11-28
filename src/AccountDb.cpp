@@ -17,7 +17,7 @@ bool AccountDb::Exists() const
 
 bool AccountDb::ReadDb(int *rc)
 {
-    PwsDbRecord *records;
+    PwsDbRecord *records = nullptr;
     const char *pn = db_pathname_.c_str(), *pw = password_.c_str();
     bool status = pws_db_read(pn, pw, &records, rc);
     if (status)

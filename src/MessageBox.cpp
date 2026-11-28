@@ -19,7 +19,7 @@ static constexpr int MARGIN = 2;
  */
 static std::vector<std::string> LayoutMsg(const WINDOW *parent, const std::string &msg)
 {
-    int maxy, maxx;
+    int maxy = 0, maxx = 0;
     getmaxyx(parent, maxy, maxx);
     std::vector<std::string> lines = WrapText(msg, static_cast<size_t>(std::max(1, maxx - 2 * MARGIN)));
     const auto max_lines = static_cast<size_t>(std::max(1, maxy - 2 * MARGIN));
@@ -42,7 +42,7 @@ static void PrintMessage(WINDOW *win, int y, int x, const std::vector<std::strin
 /** Screen position of a window of size `lines` x `cols` centered on `parent` */
 static void ScaleMsgBox(const WINDOW *parent, const int &lines, const int &cols, int &y, int &x)
 {
-    int begy, begx, maxy, maxx;
+    int begy = 0, begx = 0, maxy = 0, maxx = 0;
     getbegyx(parent, begy, begx);
     getmaxyx(parent, maxy, maxx);
     y = begy + (maxy - lines) / 2;
@@ -65,7 +65,7 @@ DialogResult MessageBox::Show(WINDOW *parent, const std::string &msg, KeyHandler
     update_panels();
     doupdate();
 
-    DialogResult retval;
+    DialogResult retval = DialogResult::CANCEL;
     {
         ScopedResizeHandler resize_handler(app_, [this]() { OnResize(); });
         retval = ProcessInput(handler);
@@ -103,12 +103,12 @@ WINDOW *MessageBox::NewWindow(const std::vector<std::string> &lines) const
         cols = std::max(cols, Utf8Length(line));
     }
     // The message is laid out to fit the parent, but the margins may not fit a very small one
-    int maxy, maxx;
+    int maxy = 0, maxx = 0;
     getmaxyx(parent_win_, maxy, maxx);
     int nlines = std::min(static_cast<int>(lines.size()) + 2 * MARGIN, std::max(1, maxy));
     int ncols = std::min(static_cast<int>(cols) + 2 * MARGIN, std::max(1, maxx));
 
-    int y, x;
+    int y = 0, x = 0;
     ScaleMsgBox(parent_win_, nlines, ncols, y, x);
     return newwin(nlines, ncols, std::max(0, y), std::max(0, x));
 }
@@ -161,7 +161,7 @@ DialogResult MessageBox::ProcessInput(KeyHandler handler)
         // The window couldn't be created, ReadKey() would return ERR at once
         return result;
     }
-    int c;
+    int c = 0;
     while ((c = ReadKey(win_)) != ERR)
     {
         if (c == KEY_RESIZE)

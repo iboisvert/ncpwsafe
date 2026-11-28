@@ -29,7 +29,7 @@ const DialogField *Dialog::GetActiveField() const
     FIELD *field = current_field(form_);
     if (field)
     {
-        return reinterpret_cast<DialogField *>(field_userptr(field));
+        return static_cast<DialogField *>(field_userptr(field));
     }
     return nullptr;
 }
@@ -63,6 +63,7 @@ void Dialog::ConstructFields()
 #pragma GCC diagnostic ignored "-Wunused-value"
         assert(("Unexpected field null", field));
 #pragma GCC diagnostic pop
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
         set_field_userptr(field, const_cast<DialogField *>(&df));
         field_opts_on(field, df.m_fieldOptsOn);
         field_opts_off(field, df.m_fieldOptsOff);
@@ -103,7 +104,7 @@ DialogResult Dialog::Show(WINDOW *parent, const std::string &title)
     update_panels();
     doupdate();
 
-    DialogResult result;
+    DialogResult result = DialogResult::CANCEL;
     {
         ScopedResizeHandler resize_handler(app_, [this]() { OnResize(); });
         try
@@ -139,7 +140,7 @@ void Dialog::CalcGeometry(int &nlines, int &ncols, int &begin_y, int &begin_x, i
         label_width = std::max(label_width, static_cast<int>(field.m_label.size()));
     }
 
-    int max_y, max_x, beg_x, beg_y;
+    int max_y = 0, max_x = 0, beg_x = 0, beg_y = 0;
     getmaxyx(parent_win_, max_y, max_x);
     getbegyx(parent_win_, beg_y, beg_x);
     // A blank row under the fields
@@ -157,7 +158,7 @@ void Dialog::InitTUI(const std::string &title)
 {
     title_ = title;
 
-    int nlines, ncols, begin_y, begin_x, label_width;
+    int nlines = 0, ncols = 0, begin_y = 0, begin_x = 0, label_width = 0;
     CalcGeometry(nlines, ncols, begin_y, begin_x, label_width);
 
     win_ = newwin(nlines, ncols, begin_y, begin_x);
@@ -198,7 +199,7 @@ void Dialog::CreateForm(int label_width)
     set_field_init(form_, &Dialog::FieldInit);
     set_field_term(form_, &Dialog::FieldTerm);
     set_form_win(form_, win_);
-    int form_nlines, form_ncols;
+    int form_nlines = 0, form_ncols = 0;
     scale_form(form_, &form_nlines, &form_ncols);
     form_win_ = derwin(win_, form_nlines, form_ncols, form_begin_y, form_begin_x);
     set_form_sub(form_, form_win_);
@@ -206,7 +207,7 @@ void Dialog::CreateForm(int label_width)
 
     for (size_t i = 0; i + 1 < fields_.size(); ++i)
     {
-        int rows, cols, frow, fcol, nrow, nbuf;
+        int rows = 0, cols = 0, frow = 0, fcol = 0, nrow = 0, nbuf = 0;
         field_info(fields_[i], &rows, &cols, &frow, &fcol, &nrow, &nbuf);
         const DialogField &df = dialog_fields_[i];
         Label::Write(win_, form_begin_y + frow, label_begin_x, /*width*/ 0, df.m_label.c_str(), theme.Attr(Role::LABEL));
@@ -258,7 +259,7 @@ void Dialog::DrawMasks()
         const char *buf = field_buffer(field, 0);
         if (buf == nullptr || std::string_view(buf).find_first_not_of(' ') == std::string_view::npos)
             continue;  // Empty: nothing to hide
-        int rows, cols, frow, fcol, nrow, nbuf;
+        int rows = 0, cols = 0, frow = 0, fcol = 0, nrow = 0, nbuf = 0;
         field_info(field, &rows, &cols, &frow, &fcol, &nrow, &nbuf);
         ScopedAttr secret(form_win_, theme.Attr(Role::SECRET) | theme.Attr(Role::FIELD));
         mvwaddstr(form_win_, frow, fcol, mask.c_str());
@@ -268,7 +269,7 @@ void Dialog::DrawMasks()
 
 void Dialog::OnResize()
 {
-    int nlines, ncols, begin_y, begin_x, label_width;
+    int nlines = 0, ncols = 0, begin_y = 0, begin_x = 0, label_width = 0;
     CalcGeometry(nlines, ncols, begin_y, begin_x, label_width);
 
     WINDOW *win = newwin(nlines, ncols, begin_y, begin_x);
@@ -333,7 +334,7 @@ static std::string GetFieldValue(const FIELD *field)
 #pragma GCC diagnostic ignored "-Wunused-value"
     assert(("Unexpected field buffer null", cbuf));
 #pragma GCC diagnostic pop
-    int rows, cols, max;
+    int rows = 0, cols = 0, max = 0;
     dynamic_field_info(field, &rows, &cols, &max);
     std::string buf{cbuf, static_cast<size_t>(rows*cols)};
     rtrim(buf);
@@ -349,7 +350,7 @@ std::string Dialog::FieldValue(const FIELD *field) const
     }
     if (!field_status(field))
     {
-        return reinterpret_cast<const DialogField *>(field_userptr(field))->m_value;
+        return static_cast<const DialogField *>(field_userptr(field))->m_value;
     }
     return GetFieldValue(field);
 }
@@ -361,7 +362,7 @@ void Dialog::SaveData()
     for (size_t i = 0; i < fields_.size() - 1; ++i)
     {
         const FIELD *field = fields_[i];
-        const DialogFieldId ft = reinterpret_cast<const DialogField*>(field_userptr(field))->m_fieldType;
+        const DialogFieldId ft = static_cast<const DialogField*>(field_userptr(field))->m_fieldType;
         values_[ft] = FieldValue(field);
     }
 }
@@ -369,7 +370,7 @@ void Dialog::SaveData()
 DialogResult Dialog::ProcessInput()
 {
     DialogResult result = DialogResult::CANCEL;
-    int ch;
+    int ch = 0;
     wchar_t wch = 0;
     while ((ch = ReadKey(win_, wch)) != ERR)
     {
@@ -542,7 +543,7 @@ TextArea *Dialog::CurrentTextArea()
 
 bool Dialog::TextAreaInput(TextArea &area, int ch, wchar_t wch)
 {
-    int rows, cols, frow, fcol, nrow, nbuf;
+    int rows = 0, cols = 0, frow = 0, fcol = 0, nrow = 0, nbuf = 0;
     field_info(current_field(form_), &rows, &cols, &frow, &fcol, &nrow, &nbuf);
     switch (ch)
     {
@@ -607,7 +608,7 @@ void Dialog::DrawTextAreas()
     int cursor_y = -1, cursor_x = -1;
     for (auto &[field, area] : text_areas_)
     {
-        int rows, cols, frow, fcol, nrow, nbuf;
+        int rows = 0, cols = 0, frow = 0, fcol = 0, nrow = 0, nbuf = 0;
         field_info(field, &rows, &cols, &frow, &fcol, &nrow, &nbuf);
         const bool focus = field == current;
         const int top = area.ScrollTop(cols, rows);
@@ -615,6 +616,7 @@ void Dialog::DrawTextAreas()
         ScopedAttr attrs(form_win_, theme, focus ? Role::FIELD_FOCUS : Role::FIELD);
         for (int y = 0; y < rows; ++y)
         {
+            // NOLINTNEXTLINE(bugprone-misplaced-widening-cast)
             const size_t i = static_cast<size_t>(top + y);
             const std::string text = i < layout.size() ? area.RowText(layout[i]) : std::string{};
             mvwaddstr(form_win_, frow + y, fcol, text.c_str());
@@ -623,7 +625,7 @@ void Dialog::DrawTextAreas()
         }
         if (focus)
         {
-            int row, col;
+            int row = 0, col = 0;
             area.CursorPosition(cols, row, col);
             cursor_y = frow + row - top;
             // At the end of a full row the cursor stays on its last column
@@ -641,7 +643,7 @@ FIELD *Dialog::GetField(DialogFieldId ft) const
 {
     FIELD *retval = nullptr;
     auto it = std::find_if(fields_.begin(), fields_.end(), [ft](FIELD *field){
-        return reinterpret_cast<const DialogField *>(field_userptr(field))->m_fieldType == ft;
+        return static_cast<const DialogField *>(field_userptr(field))->m_fieldType == ft;
     });
     if (it != fields_.end())
     {

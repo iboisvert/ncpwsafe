@@ -236,7 +236,7 @@ void PWSafeApp::InitTUI()
     // IMB 2022-12-24 ncurses behaves strangely--
     // max_y in this case is the line below the bottom line on the screen
     // This behaviour is probably documented somewhere..
-    int max_y, max_x, beg_y, beg_x;
+    int max_y = 0, max_x = 0, beg_y = 0, beg_x = 0;
     getmaxyx(root_win_, max_y, max_x);
     getbegyx(root_win_, beg_y, beg_x);
     int nlines = max_y - beg_y, ncols = max_x - beg_x;
@@ -536,10 +536,9 @@ ResultCode PWSafeApp::BackupDbImpl()
     ResultCode status = RC_SUCCESS;
 
     fs::path db_path(filesystem_.Canonical(db));
-    fs::path filename = db_path.filename();
 
     time_t now = time(nullptr);
-    struct tm tm;
+    struct tm tm{};
 #ifdef _WIN32
     localtime_s(&tm, &now);
 #else

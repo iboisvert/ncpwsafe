@@ -2,6 +2,7 @@
 !.vscode/launch.json
 
 # CMake build artifacts
+.cache/
 build/
 cmake-build-*/
 CMakeFiles/
