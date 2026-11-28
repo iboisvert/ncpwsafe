@@ -96,4 +96,10 @@ run_case term-win32con "#win32con"
 
 echo >> "$SUMMARY"
 cat "$SUMMARY"
+
+# The captures in the log too, escapes shown as text (^[[7m is reverse video)
+for f in "$OUT"/*/*; do
+    echo "----- ${f#"$OUT"/}"
+    cat -v "$f"
+done
 exit 0
