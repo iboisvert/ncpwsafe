@@ -1413,6 +1413,114 @@ in §7.4.
 - ~~Create a new database.~~ Part of the new format (§5.7, D2).
 - ~~Product releases.~~ Now a feature of its own (§6).
 
+#### Export selected accounts (X1)
+
+`--export-db` writes every account to a plain-text file. Often only one or two accounts are needed,
+and writing the rest to disk as plaintext is more exposure than the task needs. Add options to
+`--export-db` that select accounts, and make the command show what it will write and ask first.
+
+```
+--export-db -o FILE [-a PATTERN]... [--uuid=UUID]... [-y]
+
+-a,--account=PATTERN   Export the accounts that match PATTERN. May be repeated: an account
+                       that matches any pattern is exported
+-y,--yes               Don't ask for confirmation
+```
+
+Without `-a` or `--uuid`, `--export-db` works as it does now: every account, no prompt. `-y` is then
+accepted and does nothing, so a script can pass it either way. `--force` still means "overwrite the
+output file", and is separate from `-y`.
+
+**Patterns.** A small glob, like a shell's file names, matched without regard to case:
+
+| Pattern | Matches |
+|---|---|
+| `*` | any run of characters, including none, and including `/` |
+| `?` | any one character |
+| `\` | the next character literally, so `\*` is a star |
+
+- The pattern has to match the whole name, not part of it: `bank` doesn't match `My bank`, `*bank*`
+  does. Selecting by accident writes secrets to disk, so the default errs on the side of fewer
+  accounts. (The search bar's substring match is for finding, not for exporting.)
+- A pattern with no `/` is matched against the account's **title**. A pattern with a `/` is matched
+  against `GROUP/TITLE`, where `GROUP` is the account's group exactly as stored. An account with no
+  group is matched against its title alone. So `-a 'Chequing'` finds that title in any group, and
+  `-a 'Banking/*'` finds everything in the group `Banking`.
+- Case folding and character classes work on code points through ICU, which ncpwsafe already uses,
+  so `É` matches `é`. There's no `fnmatch()` on Windows, so the matcher is our own: a pure function
+  in `src/Glob.{h,cpp}` with no I/O, which keeps it easy to test.
+- A malformed pattern (an unterminated `[`, a trailing `\`) is an error before the database is
+  opened, not a pattern that matches nothing.
+- Patterns are the shell's problem too: `*` and `[` need quoting on the command line. The man page
+  says so, with an example.
+
+**Confirmation.** After the database is read and the patterns are matched, and before anything is
+written:
+
+```
+3 of 212 accounts match:
+  Banking/Chequing
+  Banking/Savings
+  Email/Fastmail
+Write them, with their passwords, to /tmp/out.csv? [y/N]
+```
+
+- The list shows the group and title only. It never shows a password, user name or notes, and an
+  account is listed once even if several patterns match it.
+- The answer comes from the terminal (`/dev/tty`, `CONIN$` on Windows), like the database password
+  prompt, so redirecting stdout or stdin doesn't answer it. Only `y` or `Y` (or `yes`) means yes.
+  Anything else, including Enter and end of input, is no.
+- Without a terminal, and without `-y`, the command fails with a message saying to pass `-y`,
+  rather than waiting for ever or guessing. With `-y` the list is still printed, to stderr, then the
+  accounts are written.
+- The list and prompt go to stderr, leaving stdout as it is.
+- No account matches: print `No accounts match`, exit non-zero, and don't create the file. That holds
+  with `-y` too. A pattern that matches nothing is more likely a typo than a request for an empty
+  file.
+- Answering no exits non-zero (`RC_FAILURE`) and creates no file. `--force` isn't checked until
+  the answer is yes, so a no leaves an existing output file untouched.
+- A `--uuid` that isn't in the database is an error that names the UUID, and nothing is written.
+
+**Output.** The same CSV as `--export-db` writes today, with the matched accounts in database order.
+The warning that the file holds unencrypted passwords stays.
+
+- The writer doesn't quote fields: a password, title or note containing `"` or a line break makes a
+  broken line. That's already true of a whole-database export, but it matters more here, where the
+  point is to dump the account's password. Fix it in X1: double the quotes inside a field (RFC 4180),
+  with a test of a password containing `"`, `,` and a newline.
+
+**Memory.** Matching reads only the group and title. Selected records aren't copied: the command
+iterates `AccountRecords` and writes the matches, so no second copy of the passwords is made.
+
+**Code structure.**
+
+- `src/Glob.{h,cpp}`: `bool GlobMatch(std::string_view pattern, std::string_view text)` and
+  `bool GlobIsValid(std::string_view pattern)`.
+- `ExportDbCommand` takes the patterns and UUIDs, and splits `Execute()` into `Select()` (returns the
+  matching records, pure and unit-testable), the confirmation, and `Write()`. The confirmation reads
+  through a function the tests can replace, next to the `Filesystem` and `Prefs` injection.
+- `main.cpp`: the usual `options[]`, `ParseArgs`, `ValidateArgs`, `Usage`, `InputProgArgs`,
+  `ProgArgs` and `DEFAULT_*` changes, plus `man/ncpwsafe.1.in`: the options, the pattern rules, the
+  prompt and the exit status. `cli.man_page` fails until the options are documented.
+
+**Testing.**
+
+- Unit: `GlobMatch` (each metacharacter, escapes, case folding of non-ASCII, whole-name matching,
+  `/` handling, empty pattern and empty text, a malformed pattern), `Select()` (title versus
+  `GROUP/TITLE`, ungrouped accounts, several patterns, an account matched twice, a `--uuid`).
+- CLI (`cli.export_selected`): a pattern selects the right rows and only them; `-y` skips the prompt;
+  no match exits non-zero without creating the file; `--force` and an existing file; a pattern with a
+  syntax error; a password containing `"` round-trips. The prompt tests use `start_on_terminal()` to
+  answer `y`, `n` and an empty line, and are skipped on Windows (`e2elib.HAS_PTY`). A run without a
+  terminal and without `-y` fails fast (`run_ncpwsafe()`).
+
+| # | Milestone | Depends on |
+|---|---|---|
+| X1 | `Glob`, the selection options, the confirmation and `-y`, CSV quoting, man page and tests, as above. | — |
+
+X1 needs nothing from the new format. The selection works on `AccountRecords`, so D2 carries it over
+without change.
+
 ### 7.3 Backlog
 
 - Move strings to a string resource file for i18n.
@@ -1514,3 +1622,4 @@ in §7.4.
 8. **U-11** (message boxes) and the rest of **U-6** (help scrolling, navigation keys).
 9. **P5, P6**: the template picker and account links, built on the theme.
 10. **U-7/U-8** (search and navigation), then the remaining U items, S2, S3, S4 and D5.
+11. **X1** (export selected accounts) can be done at any point: it doesn't depend on the other work.
