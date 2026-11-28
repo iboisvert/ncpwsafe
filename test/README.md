@@ -6,7 +6,7 @@ There are three kinds of tests, and CTest runs them all:
 |---|---|---|---|
 | Unit tests | `test/*-tests.cpp` | Classes in `libncpwsafe`, with GoogleTest | none |
 | End-to-end CLI tests | `test/e2e/cli/` | The `--generate-password`, `--export-db`, `--change-password` and `--test-db` commands, run as a user would | `e2e`, `cli` |
-| End-to-end TUI tests | `test/e2e/tui/` | The ncurses UI, driven through a detached tmux server | `e2e`, `tui` |
+| End-to-end TUI tests | `test/e2e/tui/` | The ncurses UI, driven through a detached tmux server (MSYS2's tmux on Windows) | `e2e`, `tui` |
 | Release script tests | `test/CMakeLists.txt`, `test/release/` | The scripts the release workflow runs: `cmake/CheckReleaseVersion.cmake`, which checks the tag against the version, and `cmake/MakePackage.cmake`, which packages the build (`release.package` packages this build and checks the archive's files) | `release` |
 
 ## Requirements
@@ -23,12 +23,29 @@ On Ubuntu: `sudo apt-get install libgtest-dev python3 tmux`.
 
 ### Windows
 
-The unit tests and the CLI tests run on Windows too, with the
-`x64-windows-msvc-*` presets. The CLI tests need Python 3 on the `PATH`
-(it's preinstalled on GitHub's Windows runners). The TUI tests are always
-reported as skipped on Windows, because tmux can't host a native Windows
-console program, and so are the CLI tests that answer password prompts,
-which need a pseudo-terminal (see [Password prompts](#password-prompts)).
+All the tests run on Windows too, with the `x64-windows-msvc-*` presets.
+The end-to-end tests need Python 3 on the `PATH` (it's preinstalled on
+GitHub's Windows runners).
+
+The TUI tests need MSYS2's tmux (`pacman -S tmux` in an MSYS2 shell), which
+CMake looks for on the `PATH` and in `C:\msys64\usr\bin`. The MSYS2
+runtime runs the native `ncpwsafe.exe` in a pseudo console (ConPTY), the
+same way Windows Terminal does, and tmux reads the screen that it draws.
+Keep MSYS2's pseudo console support on (it is, unless `MSYS` contains
+`disable_pcon`): without it, ncpwsafe has no console and exits at once.
+Cygwin's tmux works too, but CI uses MSYS2's.
+
+Some TUI tests are skipped on Windows:
+
+- `tui.clipboard`: ncpwsafe copies to the Windows clipboard there, not
+  through the `NCPWSAFE_XCLIP` stub the tests read.
+- `tui.resize`: ncpwsafe doesn't lay out its screen again when the console
+  is resized on Windows ([ISSUES.md](../docs/ISSUES.md)).
+- `tui.save_error`: Windows lets a read-only directory be written to, so
+  saving doesn't fail.
+
+The CLI tests that answer password prompts are skipped too, because they
+need a pseudo-terminal (see [Password prompts](#password-prompts)).
 
 ## Running the tests
 
@@ -77,7 +94,9 @@ On Windows, in PowerShell:
 ```powershell
 $env:NCPWSAFE = "$PWD\build\bin\ncpwsafe.exe"
 $env:E2E_MKDB = "$PWD\build\test\e2e\e2e-mkdb.exe"
-python -X utf8 test\e2e\cli\test_export.py -k test_export
+$env:TMUX_BIN = "C:\msys64\usr\bin\tmux.exe"
+$env:LANG = $env:LC_ALL = "C.UTF-8"
+python -X utf8 test\e2e\tui\test_edit.py -k test_add_account
 ```
 
 `-X utf8` makes Python read and write files and pipes as UTF-8, which
@@ -150,7 +169,8 @@ Every test case gets:
 
 - a new temporary directory, removed afterwards, holding its databases,
   password files and exports. It is under `/tmp` on Linux and under
-  `%TEMP%` on Windows;
+  `\ncpwsafe-e2e` on the drive of `%TEMP%` on Windows (not under `$TMPDIR`
+  or `%TEMP%` themselves, so the paths shown on screen stay short);
 - its own `$HOME` in that directory (on Windows, also `%USERPROFILE%` and
   `%APPDATA%`), so the preferences file
   (`~/.config/ncpwsafe/ncpwsafe.ini`, or
@@ -170,7 +190,7 @@ Every test case gets:
 | `send("C-a")`, `send("Down", "Enter")` | Send keys, using tmux key names (`Enter`, `Escape`, `BSpace`, `DC`, `Up`, `Home`, `NPage`, `C-x`, ...) |
 | `type("text")` | Type literal text |
 | `screen()`, `text()` | The screen as lines, or as one string. Line drawing shows as the ACS letters `lqk`, `x`, `mqj`, also when ncurses draws it with Unicode box drawing characters |
-| `highlighted()` | The names of the rows in reverse video, i.e. the selection: the first column of the row (an account's title, or a group heading without its `▾`/`▸` marker, rule and count). The command bar is left out |
+| `highlighted()` | The names of the rows in reverse video, i.e. the selection: the first column of the row (an account's title, or a group heading without its `▾`/`▸` marker, rule and count). The command bar is left out. On Windows, ncurses' console driver draws reverse video by swapping the colours, so text on a cyan or white background counts too |
 | `wait_for(text)`, `wait_gone(text)`, `wait_highlighted(text)`, `wait_until(fn, what)` | Poll until the screen matches, or fail with a dump of the screen after 10 s |
 | `resize(cols, rows)` | Resize the window. ncpwsafe gets `SIGWINCH`/`KEY_RESIZE` |
 | `wait_exit()` | Wait for ncpwsafe to exit and return its exit code |
