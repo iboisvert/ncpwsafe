@@ -19,16 +19,9 @@ public:
 
     AccountRecord() = default;
 
-    AccountRecord(const AccountRecord &src)
-    {
-        this->fields_ = src.fields_;
-    }
+    AccountRecord(const AccountRecord &src): fields_(src.fields_) { }
 
-    AccountRecord(std::initializer_list<value_type> fields):
-        fields_(fields)
-    {
-        // empty
-    }
+    AccountRecord(std::initializer_list<value_type> fields): fields_(fields) { }
 
     /** Returns `true` if any field has been modified */
     bool IsDirty() const

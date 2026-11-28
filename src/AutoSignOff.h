@@ -20,7 +20,7 @@
 constexpr int EXIT_AUTO_SIGN_OFF = 124;
 
 /** Default period without input before signing off, in seconds */
-constexpr long DEFAULT_AUTO_SIGN_OFF_SECONDS = 5 * 60;
+constexpr long DEFAULT_AUTO_SIGN_OFF_SECONDS = 5L * 60;
 
 /**
  * Milliseconds on a clock that keeps counting while the computer is suspended,

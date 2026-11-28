@@ -25,8 +25,13 @@ public:
     /** NCPWSAFE_APPNAME " " NCPWSAFE_VERSION */
     static const char *APPNAME_VERSION;
 
-    explicit PWSafeApp(Filesystem &filesystem = Filesystem::instance) : 
-        prefs_(Prefs::Instance()),
+    /**
+     * \param[in] filesystem The filesystem to read and write, a mock in tests
+     * \param[in] prefs The preferences to read and write, a private instance in tests
+     */
+    explicit PWSafeApp(Filesystem &filesystem = Filesystem::Instance(),
+                       Prefs &prefs = Prefs::Instance()) :
+        prefs_(prefs),
         filesystem_(filesystem)
     { }
 

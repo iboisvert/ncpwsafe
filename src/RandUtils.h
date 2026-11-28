@@ -18,6 +18,7 @@ class RandomState
 public:
     typedef std::mt19937::result_type result_type;
 
+    // NOLINTNEXTLINE(cert-msc32-c, cert-msc51-cpp)
     RandomState()
     {
         // Seed the whole engine state, not just the single 32-bit word that

@@ -140,7 +140,7 @@ static int CopyTextToClipboardUnix(const std::string &text)
         env.push_back(NULL);
         // The environment is the user's own DISPLAY and HOME, which xclip needs, and the path
         // is XCLIP or NCPWSAFE_XCLIP (the test stub): there is nothing to sanitize
-        // NOLINTNEXTLINE(clang-analyzer-optin.taint.GenericTaint)
+        // NOLINTNEXTLINE(clang-analyzer-optin.taint.GenericTaint, cppcoreguidelines-pro-type-const-cast)
         execve(xclip_path, const_cast<char **>(args), const_cast<char **>(env.data()));
 
         // if we get here at all, exec failed, but we are in the child

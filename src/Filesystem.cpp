@@ -1,4 +1,9 @@
 /* Copyright 2023 Ian Boisvert */
 #include "Filesystem.h"
+#include "NoDestructor.h"
 
-Filesystem Filesystem::instance;
+Filesystem &Filesystem::Instance()
+{
+    static NoDestructor<Filesystem> instance;
+    return *instance;
+}

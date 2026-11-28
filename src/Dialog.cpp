@@ -29,7 +29,7 @@ const DialogField *Dialog::GetActiveField() const
     FIELD *field = current_field(form_);
     if (field)
     {
-        return reinterpret_cast<DialogField *>(field_userptr(field));
+        return static_cast<DialogField *>(field_userptr(field));
     }
     return nullptr;
 }
@@ -63,6 +63,7 @@ void Dialog::ConstructFields()
 #pragma GCC diagnostic ignored "-Wunused-value"
         assert(("Unexpected field null", field));
 #pragma GCC diagnostic pop
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
         set_field_userptr(field, const_cast<DialogField *>(&df));
         field_opts_on(field, df.m_fieldOptsOn);
         field_opts_off(field, df.m_fieldOptsOff);
@@ -349,7 +350,7 @@ std::string Dialog::FieldValue(const FIELD *field) const
     }
     if (!field_status(field))
     {
-        return reinterpret_cast<const DialogField *>(field_userptr(field))->m_value;
+        return static_cast<const DialogField *>(field_userptr(field))->m_value;
     }
     return GetFieldValue(field);
 }
@@ -361,7 +362,7 @@ void Dialog::SaveData()
     for (size_t i = 0; i < fields_.size() - 1; ++i)
     {
         const FIELD *field = fields_[i];
-        const DialogFieldId ft = reinterpret_cast<const DialogField*>(field_userptr(field))->m_fieldType;
+        const DialogFieldId ft = static_cast<const DialogField*>(field_userptr(field))->m_fieldType;
         values_[ft] = FieldValue(field);
     }
 }
@@ -615,6 +616,7 @@ void Dialog::DrawTextAreas()
         ScopedAttr attrs(form_win_, theme, focus ? Role::FIELD_FOCUS : Role::FIELD);
         for (int y = 0; y < rows; ++y)
         {
+            // NOLINTNEXTLINE(bugprone-misplaced-widening-cast)
             const size_t i = static_cast<size_t>(top + y);
             const std::string text = i < layout.size() ? area.RowText(layout[i]) : std::string{};
             mvwaddstr(form_win_, frow + y, fcol, text.c_str());
@@ -641,7 +643,7 @@ FIELD *Dialog::GetField(DialogFieldId ft) const
 {
     FIELD *retval = nullptr;
     auto it = std::find_if(fields_.begin(), fields_.end(), [ft](FIELD *field){
-        return reinterpret_cast<const DialogField *>(field_userptr(field))->m_fieldType == ft;
+        return static_cast<const DialogField *>(field_userptr(field))->m_fieldType == ft;
     });
     if (it != fields_.end())
     {

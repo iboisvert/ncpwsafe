@@ -8,7 +8,7 @@ static constexpr int MAX_PASSWORD_LENGTH = 56;
 static constexpr int MIN_PASSWORD_LENGTH = 4;
 static constexpr int PASSWORD_LENGTH_STEP = 4;
 
-GeneratePasswordDlg::GeneratePasswordDlg(PWSafeApp &app) : app_(app), m_pwPolicyFlagsIndex(0), m_pwPolicyLength(12)
+GeneratePasswordDlg::GeneratePasswordDlg(PWSafeApp &app) : app_(app)
 {
     // clang-format off
     app_.GetCommandBar().Register(this, {
@@ -207,11 +207,13 @@ DialogResult GeneratePasswordDlg::ProcessInput()
         case '\n':
             UpdatePassword();
             break;
+        default:
+            break;
         }
-
-        // update_panels();
-        // doupdate();
     }
+
+    // update_panels();
+    // doupdate();
 done:
     return retval;
 }

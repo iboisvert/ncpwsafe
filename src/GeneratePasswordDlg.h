@@ -43,8 +43,8 @@ private:
     PasswordPolicy m_pwPolicy;
     std::string password_;
     int save_cursor_ = 0;
-    size_t m_pwPolicyFlagsIndex;
-    size_t m_pwPolicyLength;
+    size_t m_pwPolicyFlagsIndex = 0;
+    size_t m_pwPolicyLength = 12;
 
     std::string title_;
     WINDOW *parent_win_ = nullptr;

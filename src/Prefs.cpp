@@ -9,6 +9,7 @@
 #include "libglog.h"
 #endif
 
+#include "NoDestructor.h"
 #include "Prefs.h"
 #include "Utils.h"
 #include "Filesystem.h"
@@ -20,7 +21,11 @@ static std::map<std::string, std::string> DEFAULTS{
     {Prefs::AUTO_SIGN_OFF, "5m"},
 };
 
-Prefs Prefs::instance_;
+Prefs &Prefs::Instance()
+{
+    static NoDestructor<Prefs> instance;
+    return *instance;
+}
 
 /**
  * Initialize Prefs from defaults
@@ -109,7 +114,7 @@ template void Prefs::Set<std::string>(const std::string &, std::string);
 int IniHandler(confini::IniDispatch *dispatch, void *user_data)
 {
     using namespace confini;
-    Prefs *prefs = reinterpret_cast<Prefs*>(user_data);
+    Prefs *prefs = static_cast<Prefs*>(user_data);
     assert(dispatch->type == IniNodeType::INI_KEY);
     std::string key = dispatch->data;
     std::string value = dispatch->value;

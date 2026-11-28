@@ -104,13 +104,13 @@ bool ParseAutoSignOff(const std::string &value, long &seconds)
         switch (std::tolower(static_cast<unsigned char>(text[unit_pos])))
         {
         case 's':
-            multiplier = 1;
+            multiplier = 1L;
             break;
         case 'm':
-            multiplier = 60;
+            multiplier = 60L;
             break;
         case 'h':
-            multiplier = 60 * 60;
+            multiplier = 60L * 60;
             break;
         default:
             return false;

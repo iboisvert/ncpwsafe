@@ -79,6 +79,8 @@ private:
             x = std::max(x, (width + x - length) / 2);
             break;
         }
+        default:
+            break;
         }
         return x;
     }

@@ -30,7 +30,7 @@ protected:
         return rows;
     }
 
-    std::string saved_ctype_;
+    std::string saved_ctype_;  // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
 };
 
 TEST_F(TextAreaTest, KeepsTextAsItIs)

@@ -35,13 +35,6 @@ public:
 
     PasswordPolicy() : PasswordPolicy(Composition::ALPHA_DIGIT_SYMBOL, /*length*/20) {}
 
-    PasswordPolicy &operator=(const PasswordPolicy &src)
-    {
-        this->composition = src.composition;
-        this->length = src.length;
-        return *this;
-    }
-
     const char *GetName();
 
     std::string MakePassword();

@@ -79,7 +79,7 @@ TEST(UtilTest, TestRtrim)
         ASSERT_STREQ("/workspaces/libpwsafe/test/data/test-v1.dat", buf.c_str());
         ASSERT_EQ(43, strlen(buf.c_str()));
         // std::string length is not correct if rtrim is used on iterators
-        ASSERT_NE(43, buf.length());
+        ASSERT_NE(43, buf.length()); // NOLINT(clang-analyzer-unix.Stream)
     }
     {
         std::string buf{"/workspaces/libpwsafe/test/data/test-v1.dat                "};
@@ -97,7 +97,7 @@ TEST(UtilTest, TestRtrim)
 class ReadPasswordFileTest : public ::testing::Test
 {
 protected:
-    std::string pathname_;
+    std::string pathname_;  // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
 
     void SetUp() override
     {
@@ -135,7 +135,7 @@ protected:
     void Write(const std::string &contents)
     {
         std::FILE *f = std::fopen(pathname_.c_str(), "wb");
-        ASSERT_NE(nullptr, f);
+        ASSERT_NE(nullptr, f);  // NOLINT(clang-analyzer-unix.Stream)
         std::fwrite(contents.data(), 1, contents.size(), f);
         std::fclose(f);
     }
@@ -276,8 +276,8 @@ protected:
         return nl_langinfo(CODESET);
     }
 
-    std::optional<std::string> saved_lc_all_;
-    std::string saved_ctype_;
+    std::optional<std::string> saved_lc_all_;  //NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
+    std::string saved_ctype_;  //NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
 };
 
 TEST_F(Utf8LocaleTest, KeepsUtf8Locale)

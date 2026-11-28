@@ -58,11 +58,8 @@ public:
         ReadPrefs(pathname);
     }
 
-    /** Singleton */
-    static Prefs &Instance()
-    {
-        return instance_;
-    }
+    /** Singleton, built on first use and never destroyed */
+    static Prefs &Instance();
 
     bool ReadPrefs(const std::string &pathname);
     bool WritePrefs(const std::string &pathname);
@@ -93,8 +90,6 @@ public:
 
     void Delete(const std::string &key);
 private:
-    static Prefs instance_;
-
     std::map<std::string, std::string> prefs_;
 
     friend int IniHandler(confini::IniDispatch *dispatch, void *user_data);

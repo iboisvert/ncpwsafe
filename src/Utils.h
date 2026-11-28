@@ -13,7 +13,7 @@
 constexpr char KEY_ESC = 0x1B;
 inline constexpr char KEY_CTRL(char c)
 {
-    return c & 0x1f;
+    return static_cast<char>(c & 0x1f);
 }
 
 /**

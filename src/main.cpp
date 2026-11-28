@@ -140,6 +140,7 @@ static void Usage(const char *progName)
     // clang-format on
 }
 
+// NOLINTNEXTLINE(cert-dcl50-cpp)
 static bool Error(const char *fmt, ...)
 {
     std::va_list args;
@@ -452,6 +453,7 @@ static bool ParseArgs(int argc, char *const argv[], InputProgArgs &args)
             args.version_ = true;
             return true;
         }
+        default:
         case '?': {
             // Unknown argument
             return false;

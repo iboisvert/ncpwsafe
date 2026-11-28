@@ -47,9 +47,14 @@ bool ReadPasswordFile(const std::string &pathname, std::string &password)
     result.reserve(256);
     char buf[256];
     bool eol = false;
-    size_t n = 0;
-    while (!eol && (n = std::fread(buf, 1, sizeof(buf), f)) > 0)
+    // Don't read again after the end of the file or an error: a stream isn't defined for that
+    while (!eol && !std::feof(f))
     {
+        size_t n = std::fread(buf, 1, sizeof(buf), f);
+        if (std::ferror(f))
+        {
+            break;
+        }
         if (const char *nl = static_cast<const char *>(std::memchr(buf, '\n', n)))
         {
             n = static_cast<size_t>(nl - buf);
@@ -190,6 +195,7 @@ std::string FitText(std::string_view text, int width, const char *ellipsis)
         used += w;
         p += n;
     }
+    // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
     std::string result(text.data(), static_cast<size_t>(p - text.data()));
     if (ellipsis_width <= width)
         result.append(ellipsis);

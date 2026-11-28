@@ -536,10 +536,9 @@ ResultCode PWSafeApp::BackupDbImpl()
     ResultCode status = RC_SUCCESS;
 
     fs::path db_path(filesystem_.Canonical(db));
-    fs::path filename = db_path.filename();
 
     time_t now = time(nullptr);
-    struct tm tm;
+    struct tm tm{};
 #ifdef _WIN32
     localtime_s(&tm, &now);
 #else
