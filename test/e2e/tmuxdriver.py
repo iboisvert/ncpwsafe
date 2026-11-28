@@ -255,13 +255,30 @@ class TmuxApp:
                 selected = now_selected
         return runs
 
+    def _settled(self, text, deadline):
+        """On Windows, the screen once it has stopped changing, starting from `text`.
+
+        The pseudo console passes what ncurses draws on to tmux in pieces, so
+        a screen can be caught half drawn: a dialog's title before its fields.
+        Tests check the rest of the screen that wait_for() returns, so on
+        Windows it returns only once two captures in a row are the same."""
+        if not IS_WINDOWS:
+            return text
+        while time.monotonic() < deadline:
+            time.sleep(POLL_INTERVAL)
+            now = self.text()
+            if now == text:
+                break
+            text = now
+        return text
+
     def wait_for(self, pattern, timeout=DEFAULT_TIMEOUT, regex=False):
         """Wait until `pattern` (text, or a regex if `regex`) is on screen. Returns the screen text."""
         deadline = time.monotonic() + timeout
         while True:
             text = self.text()
             if (re.search(pattern, text, re.M) if regex else pattern in text):
-                return text
+                return self._settled(text, deadline)
             if time.monotonic() > deadline:
                 raise TimeoutError(f"Timed out waiting for {pattern!r}, screen is:\n{text}")
             time.sleep(POLL_INTERVAL)
