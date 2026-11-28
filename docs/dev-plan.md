@@ -1239,9 +1239,9 @@ and attaches the packages, with the man page, to a GitHub release.
 ### 6.1 Current state
 
 R1 to R4 are built, but no release has been made yet: the first is made by pushing the tag
-`v0.1.0` (see Releasing in `README.md`). Try the workflow first with a dry run.
+`v0.9.0` (see Releasing in `README.md`). Try the workflow first with a dry run.
 
-- The version is `0.1.0` in the top-level `project()`. `-V`/`--version` prints it, and
+- The version is `0.9.0` in the top-level `project()`. `-V`/`--version` prints it, and
   `cmake/CheckReleaseVersion.cmake` fails unless a tag is `v` followed by it.
 - `libpwsafe` and `libconfini` are pinned to commit hashes in `cmake/ResolveDependencies.cmake`;
   neither fork has tags yet.
@@ -1266,7 +1266,7 @@ R1 to R4 are built, but no release has been made yet: the first is made by pushi
 
 ### 6.3 Versions
 
-- [Semantic versioning](https://semver.org): `MAJOR.MINOR.PATCH`, starting from `0.1.0`. Before 1.0,
+- [Semantic versioning](https://semver.org): `MAJOR.MINOR.PATCH`, starting from `0.9.0`. Before 1.0,
   a minor version may change behaviour or the database format; say so in the release notes.
 - The version in `project()` stays the source of truth. The release job fails when the tag isn't
   `v` followed by that version, so a release can't go out with the wrong version in `--version`
@@ -1615,7 +1615,7 @@ without change.
 3. ~~**S1** (auto sign-off)~~: done in #13.
 4. ~~**M1** (man page)~~: done in #14.
 5. ~~**R1 to R4**~~ (versions, release workflow, static Linux build, README screenshots): built;
-   the first release is made by pushing `v0.1.0`.
+   the first release is made by pushing `v0.9.0`.
 6. **D1 → D4** (new format, library, import): the data store everything else builds on.
 7. **C1**, **P2 → P4** (configuration files, templates and CLI): the CLI half of templates without UI
    work.
