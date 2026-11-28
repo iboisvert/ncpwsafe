@@ -43,7 +43,9 @@ Each step below has a command and a check that it worked, so a person or an agen
   Check: `git status` prints nothing before the branch is created. If it prints files, commit or
   stash them first.
 - [ ] Set the version: change `VERSION` in `project()` in `CMakeLists.txt` to `X.Y.Z`. `--version`,
-  the man page and the package names all take it from there.
+  the man page, the package names and the Windows file properties and manifest all take it from
+  there. If the year has changed since the last release, update it in `NCPWSAFE_COPYRIGHT` in
+  `CMakeLists.txt` too.
   ```sh
   cmake -DPRINT_VERSION=ON -P cmake/CheckReleaseVersion.cmake
   ```

@@ -30,6 +30,10 @@ endif()
 
 set(NCPWSAFE_APPNAME "${CMAKE_PROJECT_NAME}")
 set(NCPWSAFE_VERSION "${CMAKE_PROJECT_VERSION}")
+# For the Windows file properties (src/ncpwsafe.rc.in). Update the year with each release
+set(NCPWSAFE_AUTHOR "Ian Boisvert")
+set(NCPWSAFE_COPYRIGHT "Copyright 2026 ${NCPWSAFE_AUTHOR}")
+set(NCPWSAFE_FILE_DESCRIPTION "ncpwsafe password manager")
 
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_CXX_STANDARD 17)
@@ -61,10 +65,11 @@ if(NOT DEFINED NCPWSAFE_WERROR_FLAGS)
 endif()
 
 # After resolve_dependencies(), so that the fetched libraries (libpwsafe, libconfini)
-# don't get these: their warnings aren't ours to fix
-add_compile_options(${NCPWSAFE_WARNING_FLAGS})
+# don't get these: their warnings aren't ours to fix. C and C++ only: the compile options
+# also reach the Windows resource compiler (src/ncpwsafe.rc), which rejects them
+add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:${NCPWSAFE_WARNING_FLAGS}>")
 if(NCPWSAFE_WARNINGS_AS_ERRORS)
-    add_compile_options(${NCPWSAFE_WERROR_FLAGS})
+    add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:${NCPWSAFE_WERROR_FLAGS}>")
 endif()
 
 # clang-tidy (.clang-tidy) on each of ncpwsafe's source files as it compiles. Also after
@@ -89,7 +94,7 @@ if(MSVC)
     add_compile_definitions(WIN32_LEAN_AND_MEAN NOMINMAX)
 endif()
 add_compile_options(
-    "$<$<AND:$<CONFIG:DEBUG>,$<BOOL:${NCPWSAFE_DEBUG_SANITIZE}>>:${NCPWSAFE_SANITIZE_FLAGS}>"
+    "$<$<AND:$<CONFIG:DEBUG>,$<BOOL:${NCPWSAFE_DEBUG_SANITIZE}>,$<COMPILE_LANGUAGE:C,CXX>>:${NCPWSAFE_SANITIZE_FLAGS}>"
 )
 if(NOT MSVC)
     # MSVC adds the ASan runtime from the /fsanitize compile option, link.exe doesn't take it
