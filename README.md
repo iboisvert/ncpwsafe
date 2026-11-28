@@ -7,7 +7,6 @@ database formats.
 
 ![The account details dialog of ncpwsafe over the accounts list: the group, title, user, URL and email fields, the password masked with bullets, and notes on three lines](docs/images/edit-account.png)
 
-**This is alpha-quality code at best, use at your own risk.**
 Be sure to make a backup of your account password database 
 before using this application.
 
@@ -82,7 +81,7 @@ $ man -l build/man/ncpwsafe.1
 
 A release is made from a version tag. Set the version in `project()` in the
 top-level `CMakeLists.txt`, commit, then push a tag `v` followed by that
-version (e.g. `v0.1.0`). `.github/workflows/release.yml` checks that the tag
+version (e.g. `v0.9.0`). `.github/workflows/release.yml` checks that the tag
 matches the version, builds, tests and packages ncpwsafe for Linux (the
 `x64-linux-gcc-static-release` preset, every dependency except glibc linked
 statically) and Windows, and creates a draft release with the packages and
