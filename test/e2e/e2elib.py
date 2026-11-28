@@ -107,10 +107,18 @@ class E2ETestCase(unittest.TestCase):
     maxDiff = None
 
     def setUp(self):
-        # On Linux under /tmp rather than $TMPDIR, so paths shown on screen stay short.
+        # Under a short directory rather than $TMPDIR or %TEMP%, so paths shown on
+        # screen stay short: the unlock prompt shows the first 40 characters of the
+        # database path. /tmp on Linux, \ncpwsafe-e2e on the drive of %TEMP% on Windows.
         # resolve() expands Windows 8.3 short names (C:\Users\RUNNER~1\...)
-        tmp_root = "/tmp" if not IS_WINDOWS and Path("/tmp").is_dir() else None
-        self.tmp = Path(tempfile.mkdtemp(prefix="ncpwsafe-e2e-", dir=tmp_root)).resolve()
+        if IS_WINDOWS:
+            tmp_root = Path(Path(tempfile.gettempdir()).anchor) / "ncpwsafe-e2e"
+            tmp_root.mkdir(exist_ok=True)
+            prefix = ""
+        else:
+            tmp_root = "/tmp" if Path("/tmp").is_dir() else None
+            prefix = "ncpwsafe-e2e-"
+        self.tmp = Path(tempfile.mkdtemp(prefix=prefix, dir=tmp_root)).resolve()
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.home = self.tmp / "home"
         self.home.mkdir()

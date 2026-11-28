@@ -20,6 +20,12 @@ class ExportTest(e2elib.E2ETestCase):
         rows = e2elib.parse_export(out.read_text())
         self.assertEqual(e2elib.sorted_rows(rows), e2elib.sorted_rows(e2elib.read_spec()))
 
+    def test_export_keeps_line_breaks(self):
+        # The notes are exported as they are, on Windows too: the file used to
+        # be written in text mode there, which turned each LF in them into CR LF
+        db, pw = self.make_db("roundtrip")
+        self.assertDbContains(db, pw, e2elib.read_spec("roundtrip"))
+
     def test_export_has_uuids(self):
         db, pw = self.make_db()
         out = self.tmp / "out.csv"

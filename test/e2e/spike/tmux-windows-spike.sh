@@ -90,9 +90,41 @@ run_case() {
     echo "- **$name** (TERM=${term:-screen}): $result; exit code $code" >> "$SUMMARY"
 }
 
+# Type non-ASCII text into the search bar: the TUI tests that do this saw
+# ncpwsafe exit on Windows. Records what is on screen and the exit code
+run_non_ascii() {
+    local name=non-ascii sock="spike-non-ascii-$$" dir="$OUT/non-ascii"
+    mkdir -p "$dir"
+    local exit_file="$WORK/$name.exit" cmd
+    printf -v cmd '%q --password-file %q %q' "$NCPWSAFE" "$(winpath "$PW")" "$(winpath "$DB")"
+    cmd="$cmd; echo \$? > '$exit_file'; sleep 5"
+    tmux -L "$sock" -f /dev/null start-server \; \
+        set-option -g default-terminal screen \; set-option -g status off \; \
+        new-session -d -s main -x 100 -y 30 sh -c "$cmd"
+    local result="accounts list NOT shown"
+    if wait_for "$sock" "Banking" 20; then
+        tmux -L "$sock" send-keys -t main /
+        wait_for "$sock" "Search:" 5
+        tmux -L "$sock" send-keys -t main -l -- "é"
+        sleep 2
+        tmux -L "$sock" capture-pane -p -t main > "$dir/1-after-e-acute.txt"
+        local start=$SECONDS
+        while [[ ! -f $exit_file ]] && (( SECONDS - start < 3 )); do sleep 0.2; done
+        if [[ -f $exit_file ]]; then
+            result="ncpwsafe EXITED after typing é, exit code $(cat "$exit_file")"
+        else
+            result="still running after typing é"
+            tmux -L "$sock" send-keys -t main Escape C-x
+        fi
+    fi
+    tmux -L "$sock" kill-server 2>/dev/null
+    echo "- **$name**: $result" >> "$SUMMARY"
+}
+
 run_case term-screen ""
 # Ask ncurses for its Windows console driver explicitly
 run_case term-win32con "#win32con"
+run_non_ascii
 
 echo >> "$SUMMARY"
 cat "$SUMMARY"
