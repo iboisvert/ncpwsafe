@@ -1481,13 +1481,8 @@ Write them, with their passwords, to /tmp/out.csv? [y/N]
   the answer is yes, so a no leaves an existing output file untouched.
 - A `--uuid` that isn't in the database is an error that names the UUID, and nothing is written.
 
-**Output.** The same CSV as `--export-db` writes today, with the matched accounts in database order.
+**Output.** The HTML or JSON of `--export-db` (X2), with the matched accounts in database order.
 The warning that the file holds unencrypted passwords stays.
-
-- The writer doesn't quote fields: a password, title or note containing `"` or a line break makes a
-  broken line. That's already true of a whole-database export, but it matters more here, where the
-  point is to dump the account's password. Fix it in X1: double the quotes inside a field (RFC 4180),
-  with a test of a password containing `"`, `,` and a newline.
 
 **Memory.** Matching reads only the group and title. Selected records aren't copied: the command
 iterates `AccountRecords` and writes the matches, so no second copy of the passwords is made.
@@ -1510,16 +1505,147 @@ iterates `AccountRecords` and writes the matches, so no second copy of the passw
   `GROUP/TITLE`, ungrouped accounts, several patterns, an account matched twice, a `--uuid`).
 - CLI (`cli.export_selected`): a pattern selects the right rows and only them; `-y` skips the prompt;
   no match exits non-zero without creating the file; `--force` and an existing file; a pattern with a
-  syntax error; a password containing `"` round-trips. The prompt tests use `start_on_terminal()` to
+  syntax error. The prompt tests use `start_on_terminal()` to
   answer `y`, `n` and an empty line, and are skipped on Windows (`e2elib.HAS_PTY`). A run without a
   terminal and without `-y` fails fast (`run_ncpwsafe()`).
 
 | # | Milestone | Depends on |
 |---|---|---|
-| X1 | `Glob`, the selection options, the confirmation and `-y`, CSV quoting, man page and tests, as above. | — |
+| X1 | `Glob`, the selection options, the confirmation and `-y`, man page and tests, as above. | X2a |
 
 X1 needs nothing from the new format. The selection works on `AccountRecords`, so D2 carries it over
 without change.
+
+#### Export formats: HTML and JSON (X2)
+
+`--export-db` writes a CSV file, and CSV serves neither of the export's two uses well:
+
+- **Disaster recovery on paper.** The export is printed and kept somewhere safe. Opened in Excel or
+  Google Sheets to print, a CSV loses exactly what must survive: Excel reads a file without a BOM in
+  the ANSI code page, so non-ASCII passwords print garbled; a value that starts with `=`, `+`, `-` or
+  `@` is evaluated as a formula (and is a CSV injection risk); `0123` prints as `123`, long digit
+  strings are rounded and `1-2` becomes a date. A spreadsheet is also a poor page layout for
+  accounts.
+- **Scripting.** CSV has no single escaping rule that every reader agrees on, and the writer
+  doesn't quote at all: a value containing `"` makes a malformed row (that and the missing URL and
+  email fields are fixed by replacing it, so they aren't in `ISSUES.md`).
+
+So `--export-db` drops CSV and writes **HTML**, designed to be printed, and **JSON**, for scripts.
+Both include every field: UUID, group, title, user name, password, URL, email and notes (the CSV
+leaves out the URL and email).
+
+**Choosing the format.**
+
+```
+--export-db -o FILE [--format=html|json]
+```
+
+- Without `--format`, the format comes from the extension of `-o`: `.html` or `.htm` is HTML,
+  `.json` is JSON. Any other extension, including `.csv` and none, is an error that names the
+  formats, before the database is opened.
+- `--format` overrides the extension, for a file name that doesn't have one of these. D5 adds
+  `--format=pwsafe-v2` to the same option.
+- `--force`, the unencrypted-passwords warning and the password prompt work as now.
+
+**JSON.**
+
+```json
+{
+  "format": "ncpwsafe-export",
+  "version": 1,
+  "exported": "2026-11-29T15:04:05Z",
+  "database": "accounts.dat",
+  "accounts": [
+    {
+      "uuid": "6e1f…",
+      "group": "Banking",
+      "title": "Chequing",
+      "user": "alice",
+      "password": "pw-cheq-1",
+      "url": "",
+      "email": "",
+      "notes": "Main account"
+    }
+  ]
+}
+```
+
+- `format` and `version` let a script check what it reads. A change that renames or removes a key
+  increments `version`. Adding a key doesn't.
+- Every account has every key, with `""` for a field that isn't set, so scripts don't have to test
+  for missing keys. Accounts are in database order.
+- `database` is the file name only, without its directory. `exported` is UTC, in ISO 8601.
+- Values are exact: the notes keep their own line breaks. The file is UTF-8 without a BOM. Strings are
+  escaped as RFC 8259 requires (`"`, `\` and control characters, as short escapes or `\u00XX`), and
+  other characters, non-ASCII included, are written as they are. Two-space indentation, LF line
+  endings, written in binary mode so Windows doesn't turn them into CR LF.
+- A field that isn't valid UTF-8 can't be written as a JSON string as it is (Q11).
+
+**HTML.**
+
+One self-contained file that prints well from any browser, offline, with nothing else installed:
+
+- A header with the database name, the time of the export, the number of accounts and the warning
+  that the page holds unencrypted passwords.
+- The accounts under a heading for each group, in the accounts list's order (ungrouped accounts
+  first). Each account is a block, not a table row: the title, then the user name, password, URL,
+  email and notes as labelled lines, so long values wrap instead of being cut off.
+- Print styles (`@media print`, `@page`): A4 and Letter both fit, no account is split across pages
+  (`break-inside: avoid`), headings stay with the account after them, and black on white.
+- Passwords in a monospace font, with digits, letters and symbols told apart (for example, digits in
+  a different weight) so that characters that look alike, `0`/`O` or `1`/`l`/`I`, can be read back
+  from paper. Spaces in a password are shown, not just left blank.
+- Notes are qualitative, so they're normalized: CR LF and a lone CR become LF, and they're shown with
+  `white-space: pre-wrap`.
+- URLs are text, not links. The page is for reading, and a link to a look-alike site shouldn't be a
+  click away.
+- Every value is HTML-escaped (`&`, `<`, `>`, `"`, `'`), so a note containing `<script>` shows as
+  text. The page has no scripts and loads nothing: inline CSS only, and a
+  `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">`
+  so that nothing in it could reach the network. `<meta charset="utf-8">`.
+
+**Both formats.**
+
+- The file is created readable by its owner only (`0600` on Linux, an owner-only ACL on Windows),
+  where the CSV export takes the umask's default.
+- Write errors are reported and the partial file is removed. This fixes `ISSUES.md` #3 in the new
+  writers rather than in the CSV one.
+
+**Code structure.**
+
+- `src/Export.{h,cpp}`: `enum class ExportFormat { HTML, JSON }`, `ExportFormatFromPath()`, and
+  `std::string ExportJson(const AccountRecords &, const ExportInfo &)` and `ExportHtml(...)`, which
+  build the whole file in memory with no I/O, so they're unit-testable. `ExportInfo` holds the
+  database name and the export time, which the tests fix.
+- `JsonEscape()` and `HtmlEscape()` there too, as pure functions.
+- `ExportDbCommand` picks the format, calls one of them, and writes the result with error checking.
+  The string holds passwords, so it's wiped (`Utils.cpp`'s volatile `memset`) after writing.
+- `main.cpp`: `--format` (`options[]`, `ParseArgs`, `ValidateArgs`, `Usage`, `InputProgArgs`,
+  `ProgArgs`); `man/ncpwsafe.1.in`: the formats, `--format`, the example (`-o accounts.html`).
+  `cli.man_page` fails until `--format` is documented.
+- The release notes say that CSV is gone, and that an export now includes the URL and email.
+
+**Testing.**
+
+- The end-to-end tests check databases through `--export-db` (`assertDbContains`), so they move to
+  JSON in X2a: `e2elib.export()` reads the export with Python's `json` module, and `parse_export()`
+  goes. That makes the comparisons exact, URL and email included.
+- Unit: `JsonEscape` (quotes, backslash, each control character, non-ASCII passed through) and
+  `HtmlEscape`; `ExportJson` and `ExportHtml` of a small `AccountRecords`, compared with expected
+  text; `ExportFormatFromPath` (each extension, case, none, unknown); notes normalization.
+- CLI (`cli.export`): the `roundtrip` fixture exports to JSON exactly, every field; the format from
+  the extension and from `--format`; `.csv` and an unknown extension are errors that create no file;
+  `--force`; the file mode is `0600` on Linux. For HTML, parse the page with `html.parser` and check
+  that each account's values are there as text, that a note containing `<script>` and `&` is
+  escaped, that there's no `<script>` or `<a>` element, and that the page has the CSP `<meta>`.
+- They run on Windows too, which catches text-mode line endings.
+
+| # | Milestone | Depends on |
+|---|---|---|
+| X2a | JSON export, `--format`, CSV removed, the tests moved to JSON, owner-only file, write errors reported, man page. | — |
+| X2b | HTML export, with its print styles and tests. | X2a |
+
+Neither needs the new format: they work on `AccountRecords`, so D2 carries them over.
 
 ### 7.3 Backlog
 
@@ -1607,6 +1733,11 @@ without change.
 - **Q10. Windows code signing.** Sign `ncpwsafe.exe`, so SmartScreen doesn't warn on first run?
   It needs a certificate (a yearly cost, or a free signing service for open-source projects such as
   SignPath) and a secret in the workflow. Unsigned is fine for the first releases (§6.6).
+- **Q11. Fields that aren't valid UTF-8 in a JSON export.** V1/V2 databases written by other programs
+  may hold text in a legacy code page. A JSON string must be UTF-8, so such a field can't be
+  exported as it is. Replace the bad bytes with U+FFFD and warn, naming the account and field (a
+  password changed that way is wrong on paper), fail the export, or write the field as bytes under
+  another key (`"password_bytes": [...]`)? The HTML export can replace and warn either way (X2).
 
 ## 9. Suggested order
 
@@ -1622,4 +1753,5 @@ without change.
 8. **U-11** (message boxes) and the rest of **U-6** (help scrolling, navigation keys).
 9. **P5, P6**: the template picker and account links, built on the theme.
 10. **U-7/U-8** (search and navigation), then the remaining U items, S2, S3, S4 and D5.
-11. **X1** (export selected accounts) can be done at any point: it doesn't depend on the other work.
+11. **X2a, X2b** (HTML and JSON export, CSV removed) and then **X1** (export selected accounts) can
+    be done at any point: they don't depend on the other work.
