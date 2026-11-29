@@ -1191,6 +1191,25 @@ ncpwsafe --import [--password-file=PATH] [--keep-password]
 | `FT_NAME`, `FT_FILEPATH`, unknown types | `entry_fields`, unchanged. |
 | — | `created_at`, `modified_at` and `password_modified_at` are `NULL` (unknown). `meta.imported_from` records the source format and the import time, not the source path. |
 
+**Text encoding of V1/V2 files.** Nothing in a V1/V2 file says how its text is encoded, so the
+import has to work it out:
+
+- The V1 specification (`formatV1.txt` in Password Safe's `docs/`) doesn't give an encoding. The V2
+  specification says that V1 text "is stored as ASCII".
+- The V2 specification says entry text is "stored in Unicode (wchar_t)", without saying which
+  encoding, then describes an `IsUTF8` preference (UTF-8, or else "the current locale") that "as of
+  PasswordSafe 2.11 ... is not implemented". V3 is the first version to fix it: "Text is represented
+  in UTF-8 encoding".
+- libpwsafe passes field values through as bytes. So a file holds whatever its writer used: ASCII,
+  UTF-8 (ncpwsafe), the user's locale (Nicolas Dade's pwsafe), or most likely the Windows ANSI code
+  page (old Password Safe for Windows; not confirmed from its source).
+
+So the mapping's rule is: a field that is valid UTF-8, pure ASCII included, is taken as UTF-8; any
+other field is decoded as Windows-1252. Text in a single-byte legacy encoding is almost never valid
+UTF-8 by chance (it would need byte pairs like `Ã©`), so the check tells UTF-8 from legacy text
+reliably. It can't tell which legacy code page a field is in, which is why the import reports the
+fields it converted, by account and field, for the user to check.
+
 **TUI**
 
 - Opening a V1/V2 file (from the command line, the prefs, or the unlock prompt) shows, after the
@@ -1579,7 +1598,8 @@ leaves out the URL and email).
   escaped as RFC 8259 requires (`"`, `\` and control characters, as short escapes or `\u00XX`), and
   other characters, non-ASCII included, are written as they are. Two-space indentation, LF line
   endings, written in binary mode so Windows doesn't turn them into CR LF.
-- A field that isn't valid UTF-8 can't be written as a JSON string as it is (Q11).
+- The exporters are given text that is already decoded, by the import (§5.8) for the new format, and by
+  the V1/V2 reader until then (Q11), so they never see bytes that aren't UTF-8.
 
 **HTML.**
 
@@ -1733,11 +1753,13 @@ Neither needs the new format: they work on `AccountRecords`, so D2 carries them 
 - **Q10. Windows code signing.** Sign `ncpwsafe.exe`, so SmartScreen doesn't warn on first run?
   It needs a certificate (a yearly cost, or a free signing service for open-source projects such as
   SignPath) and a secret in the workflow. Unsigned is fine for the first releases (§6.6).
-- **Q11. Fields that aren't valid UTF-8 in a JSON export.** V1/V2 databases written by other programs
-  may hold text in a legacy code page. A JSON string must be UTF-8, so such a field can't be
-  exported as it is. Replace the bad bytes with U+FFFD and warn, naming the account and field (a
-  password changed that way is wrong on paper), fail the export, or write the field as bytes under
-  another key (`"password_bytes": [...]`)? The HTML export can replace and warn either way (X2).
+- **Q11. Decoding V1/V2 text before the new format.** ncpwsafe reads V1/V2 files today and
+  takes every field as UTF-8, which a file in a legacy code page isn't (`ISSUES.md` #9). The import
+  (§5.8) will decode such fields once, but until D2, should `AccountDb::ReadDb()` apply the same rule
+  (valid UTF-8 as it is, anything else from Windows-1252), so that the TUI and the X2 exports get
+  real text? If it does, saving writes those fields back as UTF-8, which an old Password Safe for
+  Windows would then show garbled: convert only the fields the user edits, warn before saving a file
+  that had converted fields, or open such files read-only?
 
 ## 9. Suggested order
 

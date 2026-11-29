@@ -94,3 +94,38 @@ and it is never rotated out.
 override `Canonical(path, ec)` in `FilesystemMock`, and keep the original path when canonicalizing
 fails. Then add unit tests that the backups are recorded in the injected `Prefs` and that
 `backup-count` removes the oldest.
+
+## 9. Text in a legacy code page is taken as UTF-8
+
+**Severity:** Important
+
+(Numbered 9 because the `win-tui` branch adds #5 to #8.)
+
+ncpwsafe takes every field of a V1/V2 database as UTF-8: `AccountDb::ReadDb()` keeps libpwsafe's
+bytes as they are, and the TUI, search and the exports all treat them as UTF-8. But nothing in a
+V1/V2 file says how its text is encoded, and files written by other programs can hold another
+encoding: most likely the Windows ANSI code page (Windows-1252) from old Password Safe for Windows,
+or whatever locale Nicolas Dade's pwsafe ran in. See "Text encoding of V1/V2 files" in
+`dev-plan.md` §5.8.
+
+For a field like that, with any character outside ASCII in it:
+
+- The TUI shows it garbled, and `DisplayWidth()` counts each byte that isn't valid UTF-8 as a
+  column, so the accounts list's columns can be off.
+- Search can't find it: `icu::UnicodeString::fromUTF8()` in `AccountRecord.cpp` turns the bytes
+  into U+FFFD.
+- Editing it in a dialog may change bytes the user didn't touch, because the form library is given
+  text that isn't valid in the UTF-8 locale. For a password, the saved password would then no longer
+  be the one the user had. Not checked yet.
+- `--export-db` writes the bytes unchanged, so the export isn't valid UTF-8, and a spreadsheet or
+  script reading it as UTF-8 garbles the field.
+
+No file of ncpwsafe's own has this problem: it writes UTF-8. Only databases written by other
+programs, with non-ASCII text in them, do.
+
+**Fix:** decode such fields when reading, as the import of the new format will (`dev-plan.md`
+§5.8): a field that is valid UTF-8 stays as it is, any other is decoded from Windows-1252. Until the
+new format, Q11 in `dev-plan.md` asks whether `ReadDb()` should do this now, and what saving such
+a file should then do. First add a test with a V2 fixture whose fields are in Windows-1252
+(`e2e-mkdb`'s specs need a `\xNN` escape for that: they only have `\n`, `\r`, `\t` and `\\`), and
+check what editing does to them.
