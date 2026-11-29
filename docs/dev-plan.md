@@ -1191,24 +1191,33 @@ ncpwsafe --import [--password-file=PATH] [--keep-password]
 | `FT_NAME`, `FT_FILEPATH`, unknown types | `entry_fields`, unchanged. |
 | — | `created_at`, `modified_at` and `password_modified_at` are `NULL` (unknown). `meta.imported_from` records the source format and the import time, not the source path. |
 
-**Text encoding of V1/V2 files.** Nothing in a V1/V2 file says how its text is encoded, so the
-import has to work it out:
+**Text encoding of V1/V2 files.** Nothing in a V1/V2 file says how its text is encoded, and the
+Password Safe specifications (`formatV1.txt`, `formatV2.txt`) contradict themselves on it, so the
+implementations that wrote the files are what count. Password Safe 3.x (`src/core/PWSfileV1V2.cpp`
+and `src/os/*/utf8conv.cpp` on its `master` branch) converts every V1/V2 field, both ways, with
+`isUTF8 = false`, and never detects anything:
 
-- The V1 specification (`formatV1.txt` in Password Safe's `docs/`) doesn't give an encoding. The V2
-  specification says that V1 text "is stored as ASCII".
-- The V2 specification says entry text is "stored in Unicode (wchar_t)", without saying which
-  encoding, then describes an `IsUTF8` preference (UTF-8, or else "the current locale") that "as of
-  PasswordSafe 2.11 ... is not implemented". V3 is the first version to fix it: "Text is represented
-  in UTF-8 encoding".
-- libpwsafe passes field values through as bytes. So a file holds whatever its writer used: ASCII,
-  UTF-8 (ncpwsafe), the user's locale (Nicolas Dade's pwsafe), or most likely the Windows ANSI code
-  page (old Password Safe for Windows; not confirmed from its source).
+| Writer | Encoding of V1/V2 text |
+|---|---|
+| Password Safe 3.x on Windows | The system ANSI code page (`CP_ACP`): Windows-1252 in Western Europe and the Americas, but 1250, 1251, 932 (Shift-JIS) and others elsewhere |
+| Password Safe 3.x on Linux and macOS | The C library's conversion in the current locale, so UTF-8 in a UTF-8 locale |
+| Nicolas Dade's pwsafe | Its locale's bytes, passed through (not checked in its source) |
+| ncpwsafe, through libpwsafe | UTF-8, passed through as bytes |
+| Password Safe 1.x and 2.x | Not checked; most likely the ANSI code page |
 
 So the mapping's rule is: a field that is valid UTF-8, pure ASCII included, is taken as UTF-8; any
-other field is decoded as Windows-1252. Text in a single-byte legacy encoding is almost never valid
-UTF-8 by chance (it would need byte pairs like `Ã©`), so the check tells UTF-8 from legacy text
-reliably. It can't tell which legacy code page a field is in, which is why the import reports the
-fields it converted, by account and field, for the user to check.
+other field is decoded from a legacy code page, Windows-1252 unless `--legacy-encoding=NAME` (any
+encoding ICU's converters know, such as `windows-1251` or `shift_jis`) says otherwise. Text in a
+legacy encoding is almost never valid UTF-8 by chance (a single-byte code page would need byte pairs
+like `Ã©`), so the check tells UTF-8 from legacy text reliably. It can't tell which code page a field
+is in, which is why the code page is an option, and the import reports the fields it converted, by
+account and field, for the user to check. Shift-JIS, a multibyte encoding, should get a test of its
+own.
+
+The master password goes through the same conversion in Password Safe (`PWSfileV1V2::Open`), so the
+key of a file made on Windows with a non-ASCII master password comes from its code page's bytes, not
+UTF-8's. The import tries the UTF-8 bytes first, then the legacy code page's, before it reports a
+wrong password (`ISSUES.md` #10).
 
 **TUI**
 
@@ -1756,7 +1765,7 @@ Neither needs the new format: they work on `AccountRecords`, so D2 carries them 
 - **Q11. Decoding V1/V2 text before the new format.** ncpwsafe reads V1/V2 files today and
   takes every field as UTF-8, which a file in a legacy code page isn't (`ISSUES.md` #9). The import
   (§5.8) will decode such fields once, but until D2, should `AccountDb::ReadDb()` apply the same rule
-  (valid UTF-8 as it is, anything else from Windows-1252), so that the TUI and the X2 exports get
+  (valid UTF-8 as it is, anything else from the legacy code page), so that the TUI and the X2 exports get
   real text? If it does, saving writes those fields back as UTF-8, which an old Password Safe for
   Windows would then show garbled: convert only the fields the user edits, warn before saving a file
   that had converted fields, or open such files read-only?
