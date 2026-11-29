@@ -1,2 +1,5 @@
 # Shell scripts run by Cygwin bash on Windows, which rejects CRLF line endings
 *.sh text eol=lf
+# Man pages: Cygwin's groff (and likely MSYS2's) warns about every CR of a
+# page with CRLF line endings
+man/*.in text eol=lf
