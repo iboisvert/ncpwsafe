@@ -1166,7 +1166,7 @@ ASan and UBSan.
 
 ```
 ncpwsafe --import [--password-file=PATH] [--keep-password]
-         [-o,--out=PATHNAME] [--force] SOURCE_FILE
+         [--legacy-encoding=NAME] [-o,--out=PATHNAME] [--force] SOURCE_FILE
 ```
 
 - Reads `SOURCE_FILE` (V1 or V2) with libpwsafe, using the password from `--password-file`, or
@@ -1186,7 +1186,7 @@ ncpwsafe --import [--password-file=PATH] [--keep-password]
 | V1/V2 | New format |
 |---|---|
 | `FT_UUID` | `uuid` (16 bytes from the 32 hex digits). V1 records, and V2 records without a UUID, get a new random one. |
-| `FT_GROUP`, `FT_TITLE`, `FT_USER`, `FT_PASSWORD`, `FT_URL`, `FT_EMAIL`, `FT_NOTES` | The matching columns, as UTF-8. Text that isn't valid UTF-8 (old files written in a legacy code page) is converted from Windows-1252, and the import reports how many fields were converted. |
+| `FT_GROUP`, `FT_TITLE`, `FT_USER`, `FT_PASSWORD`, `FT_URL`, `FT_EMAIL`, `FT_NOTES` | The matching columns, as UTF-8. Text that isn't valid UTF-8 (old files written in a legacy code page) is converted from the legacy code page (`--legacy-encoding`, Windows-1252 by default), and the import reports the fields it converted. See "Text encoding of V1/V2 files" below. |
 | V1 name field (`title  user` joined by the separator) | Split into `title` and `username`, as libpwsafe already does when reading. |
 | `FT_NAME`, `FT_FILEPATH`, unknown types | `entry_fields`, unchanged. |
 | — | `created_at`, `modified_at` and `password_modified_at` are `NULL` (unknown). `meta.imported_from` records the source format and the import time, not the source path. |
