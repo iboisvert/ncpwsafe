@@ -1166,7 +1166,7 @@ ASan and UBSan.
 
 ```
 ncpwsafe --import [--password-file=PATH] [--keep-password]
-         [--legacy-encoding=NAME] [-o,--out=PATHNAME] [--force] SOURCE_FILE
+         [-o,--out=PATHNAME] [--force] SOURCE_FILE
 ```
 
 - Reads `SOURCE_FILE` (V1 or V2) with libpwsafe, using the password from `--password-file`, or
@@ -1186,7 +1186,7 @@ ncpwsafe --import [--password-file=PATH] [--keep-password]
 | V1/V2 | New format |
 |---|---|
 | `FT_UUID` | `uuid` (16 bytes from the 32 hex digits). V1 records, and V2 records without a UUID, get a new random one. |
-| `FT_GROUP`, `FT_TITLE`, `FT_USER`, `FT_PASSWORD`, `FT_URL`, `FT_EMAIL`, `FT_NOTES` | The matching columns, as UTF-8. Text that isn't valid UTF-8 (old files written in a legacy code page) is converted from the legacy code page (`--legacy-encoding`, Windows-1252 by default), and the import reports the fields it converted. See "Text encoding of V1/V2 files" below. |
+| `FT_GROUP`, `FT_TITLE`, `FT_USER`, `FT_PASSWORD`, `FT_URL`, `FT_EMAIL`, `FT_NOTES` | The matching columns, as UTF-8. Text that isn't valid UTF-8 (old files written in a legacy code page) is converted from the computer's own encoding, and the import reports the fields it converted. See "Text encoding of V1/V2 files" below. |
 | V1 name field (`title  user` joined by the separator) | Split into `title` and `username`, as libpwsafe already does when reading. |
 | `FT_NAME`, `FT_FILEPATH`, unknown types | `entry_fields`, unchanged. |
 | — | `created_at`, `modified_at` and `password_modified_at` are `NULL` (unknown). `meta.imported_from` records the source format and the import time, not the source path. |
@@ -1205,19 +1205,28 @@ and `src/os/*/utf8conv.cpp` on its `master` branch) converts every V1/V2 field, 
 | ncpwsafe, through libpwsafe | UTF-8, passed through as bytes |
 | Password Safe 1.x and 2.x | Not checked; most likely the ANSI code page |
 
-So the mapping's rule is: a field that is valid UTF-8, pure ASCII included, is taken as UTF-8; any
-other field is decoded from a legacy code page, Windows-1252 unless `--legacy-encoding=NAME` (any
-encoding ICU's converters know, such as `windows-1251` or `shift_jis`) says otherwise. Text in a
-legacy encoding is almost never valid UTF-8 by chance (a single-byte code page would need byte pairs
-like `Ã©`), so the check tells UTF-8 from legacy text reliably. It can't tell which code page a field
-is in, which is why the code page is an option, and the import reports the fields it converted, by
-account and field, for the user to check. Shift-JIS, a multibyte encoding, should get a test of its
-own.
+**Assumption: database files aren't shared** between computers or users. A V1/V2 file was written
+on the computer that imports it, by Password Safe or by ncpwsafe, so its text is in that computer's
+own encoding, or in UTF-8 if ncpwsafe wrote it. So the mapping's rule is:
+
+- A field that is valid UTF-8, pure ASCII included, is taken as UTF-8. This keeps the files ncpwsafe
+  wrote, which are UTF-8 even on a Windows computer whose code page isn't.
+- Any other field is decoded from the **local encoding**: the ANSI code page (`GetACP()`) on Windows,
+  the user's locale encoding on Linux. `main()` sets a UTF-8 `LC_CTYPE` (`SetUtf8CtypeLocale()`)
+  before anything else, so the locale encoding is read from the user's environment first
+  (`setlocale(LC_CTYPE, "")` and `nl_langinfo(CODESET)`), and kept for the import. In a UTF-8 locale
+  every field is valid UTF-8 or broken, and a broken field is an error that names the account.
+- The conversion uses ICU's converters, opened by the code page's name (`windows-1252`,
+  `windows-1251`, `shift_jis` for code page 932 and so on).
+
+Text in a legacy encoding is almost never valid UTF-8 by chance (a single-byte code page would need
+byte pairs like `Ã©`), so the check tells the two apart reliably. The import reports the fields it
+converted, by account and field. Shift-JIS, a multibyte encoding, gets a test of its own.
 
 The master password goes through the same conversion in Password Safe (`PWSfileV1V2::Open`), so the
-key of a file made on Windows with a non-ASCII master password comes from its code page's bytes, not
-UTF-8's. The import tries the UTF-8 bytes first, then the legacy code page's, before it reports a
-wrong password (`ISSUES.md` #10).
+key of a file made on Windows with a non-ASCII master password comes from the code page's bytes, not
+UTF-8's. The import tries the UTF-8 bytes first, then the local encoding's, before it reports a wrong
+password (`ISSUES.md` #10).
 
 **TUI**
 
@@ -1765,10 +1774,11 @@ Neither needs the new format: they work on `AccountRecords`, so D2 carries them 
 - **Q11. Decoding V1/V2 text before the new format.** ncpwsafe reads V1/V2 files today and
   takes every field as UTF-8, which a file in a legacy code page isn't (`ISSUES.md` #9). The import
   (§5.8) will decode such fields once, but until D2, should `AccountDb::ReadDb()` apply the same rule
-  (valid UTF-8 as it is, anything else from the legacy code page), so that the TUI and the X2 exports get
-  real text? If it does, saving writes those fields back as UTF-8, which an old Password Safe for
-  Windows would then show garbled: convert only the fields the user edits, warn before saving a file
-  that had converted fields, or open such files read-only?
+  (valid UTF-8 as it is, anything else from the local encoding), so that the TUI and the X2 exports
+  get real text? Saving would then write those fields back as UTF-8. Database files aren't shared
+  (§5.8), so no other program has to read them, but Password Safe on the same computer would show
+  them garbled: is that acceptable, or should ncpwsafe warn before saving a file that had converted
+  fields?
 
 ## 9. Suggested order
 

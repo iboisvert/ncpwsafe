@@ -121,12 +121,12 @@ For a field like that, with any character outside ASCII in it:
   script reading it as UTF-8 garbles the field.
 
 No file of ncpwsafe's own has this problem: it writes UTF-8. Only databases written by other
-programs, with non-ASCII text in them, do. The reverse also holds: Password Safe for Windows shows
-non-ASCII text that ncpwsafe saved in a V2 file garbled, because it reads it in its ANSI code page.
+programs, with non-ASCII text in them, do. Database files aren't shared between computers
+(`dev-plan.md` §5.8), so such a file is in the encoding of the computer it is on.
 
 **Fix:** decode such fields when reading, as the import of the new format will (`dev-plan.md`
-§5.8): a field that is valid UTF-8 stays as it is, any other is decoded from a legacy code page,
-Windows-1252 unless the user picks another. Until the
+§5.8): a field that is valid UTF-8 stays as it is, any other is decoded from the local encoding
+(the ANSI code page on Windows, the user's locale encoding on Linux). Until the
 new format, Q11 in `dev-plan.md` asks whether `ReadDb()` should do this now, and what saving such
 a file should then do. First add a test with a V2 fixture whose fields are in Windows-1252
 (`e2e-mkdb`'s specs need a `\xNN` escape for that: they only have `\n`, `\r`, `\t` and `\\`), and
@@ -140,12 +140,12 @@ Password Safe 3.x turns the master password into bytes with the same conversion 
 before it derives the key (`PWSfileV1V2::Open` in its `src/core/PWSfileV1V2.cpp`): on Windows, the
 system's ANSI code page. ncpwsafe gives libpwsafe the UTF-8 bytes of what the user types. So for a
 V1/V2 database made with Password Safe for Windows and a master password with any character outside
-ASCII in it (`café`, `пароль`), ncpwsafe derives a different key and reports a wrong password, though
-the user typed the right one. A database that ncpwsafe made with such a password can't be opened in
-Password Safe for Windows, for the same reason. ASCII master passwords aren't affected. This follows
-from the two programs' code, and hasn't been tried with a real file yet.
+ASCII in it (`café`, `пароль`), ncpwsafe derives a different key and reports a wrong password,
+though the user typed the right one. ASCII master passwords aren't affected, and neither are
+databases that ncpwsafe made, nor Password Safe's on Linux in a UTF-8 locale. This follows from the
+two programs' code, and hasn't been tried with a real file yet.
 
-**Fix:** when the UTF-8 bytes of the password are refused, try them converted to the legacy code
-page (Windows-1252, or the one the user picks, as in #9) before reporting a wrong password, and say
-which worked. Add a fixture made by Password Safe for Windows with a non-ASCII password, and a test
-that ncpwsafe opens it. The import into the new format does the same (`dev-plan.md` §5.8).
+**Fix:** when the UTF-8 bytes of the password are refused, try them converted to the local encoding
+(as in #9) before reporting a wrong password. Add a fixture made by Password Safe for Windows with a
+non-ASCII password, and a test that ncpwsafe opens it. The import into the new format does the same
+(`dev-plan.md` §5.8).
