@@ -189,11 +189,9 @@ Then in ncpwsafe:
 
 - Pin the fork to a release tag in `cmake/ResolveDependencies.cmake` instead of `GIT_TAG HEAD`, so a
   change in the fork can't silently change ncpwsafe's builds.
-- Fix `Prefs`' read handler (`IniHandler` in `src/Prefs.cpp`). It asserts that every node is a key,
-  so today a comment or a section in `ncpwsafe.ini` aborts a Debug build, and a Release build stores
-  comments and section names as if they were keys (#29). Take only `INI_KEY` nodes,
-  and use the node's section (`append_to`) to tell top-level preferences from `[theme]` and
-  `[template.NAME]` keys.
+- `Prefs`' read handler (`IniHandler` in `src/Prefs.cpp`) takes only keys outside sections, and
+  skips comments and sections (#29). Reading `[theme]` and `[template.NAME]` keys means telling them apart
+  by the node's section (`append_to`).
 
 Alternatives, if extending the fork turns out to be too much work: mINI
 (https://github.com/metayeti/mINI, MIT, header-only), whose README says it "only writes changes and
