@@ -104,12 +104,14 @@ class ManPageTest(e2elib.E2ETestCase):
 
     @unittest.skipUnless(shutil.which("groff") or shutil.which("mandoc"), "needs groff or mandoc")
     def test_lint(self):
-        page = Path(os.environ.get("NCPWSAFE_MAN_PAGE") or MAN_SOURCE)
+        # With forward slashes: Cygwin's groff (and likely MSYS2's) takes the
+        # backslashes of a Windows path as escapes
+        page = Path(os.environ.get("NCPWSAFE_MAN_PAGE") or MAN_SOURCE).as_posix()
         if shutil.which("mandoc"):
-            cmd = ["mandoc", "-Tlint", "-Wwarning", str(page)]
+            cmd = ["mandoc", "-Tlint", "-Wwarning", page]
         else:
             # -ww: all warnings, -z: no output
-            cmd = ["groff", "-mdoc", "-ww", "-z", "-K", "utf8", str(page)]
+            cmd = ["groff", "-mdoc", "-ww", "-z", "-K", "utf8", page]
         proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
         self.assertEqual((proc.returncode, proc.stdout + proc.stderr), (0, ""))
 
