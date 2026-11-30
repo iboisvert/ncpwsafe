@@ -1,6 +1,5 @@
 """TUI: resizing the terminal relays out every window, including stacked dialogs."""
 import sys
-import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -13,10 +12,6 @@ SIZES = [(80, 24), (120, 40), (60, 20), (100, 30)]
 DIALOG_SIZES = [(80, 24), (120, 40), (76, 22), (100, 30)]
 
 
-# On Windows, ncpwsafe doesn't lay out its screen again when the console is resized
-# (#33). Skipped rather than expected to fail: each check would wait
-# for its timeout, and the whole file would run past CTest's.
-@unittest.skipIf(e2elib.IS_WINDOWS, "resizing doesn't work on Windows, see issue #33")
 class ResizeTest(e2elib.TuiTestCase):
 
     def assertFrame(self, app):

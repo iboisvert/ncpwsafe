@@ -39,8 +39,6 @@ Some TUI tests are skipped on Windows:
 
 - `tui.clipboard`: ncpwsafe copies to the Windows clipboard there, not
   through the `NCPWSAFE_XCLIP` stub the tests read.
-- `tui.resize`: ncpwsafe doesn't lay out its screen again when the console
-  is resized on Windows ([#33](https://github.com/iboisvert/ncpwsafe/issues/33)).
 - `tui.save_error`: Windows lets a read-only directory be written to, so
   saving doesn't fail.
 
