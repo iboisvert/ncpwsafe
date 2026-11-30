@@ -77,8 +77,14 @@ endif()
 
 add_executable(ncpwsafe main.cpp)
 if(WIN32)
-    # Application manifest: UTF-8 active code page, Windows 10+
-    target_sources(ncpwsafe PRIVATE ncpwsafe.manifest)
+    # Application manifest (UTF-8 active code page, Windows 10+), and the file properties
+    # Explorer shows (version, product name, copyright), with the version from project()
+    configure_file(ncpwsafe.manifest.in ncpwsafe.manifest @ONLY)
+    configure_file(ncpwsafe.rc.in ncpwsafe.rc @ONLY)
+    target_sources(ncpwsafe PRIVATE
+        "${CMAKE_CURRENT_BINARY_DIR}/ncpwsafe.manifest"
+        "${CMAKE_CURRENT_BINARY_DIR}/ncpwsafe.rc"
+    )
 endif()
 set_target_properties(ncpwsafe 
     PROPERTIES 
