@@ -14,7 +14,8 @@ enum ResultCode
     RC_ERR_FILE_DOESNT_EXIST = 1025,
     RC_ERR_CANT_OPEN_FILE = 1026,
     RC_ERR_READONLY = 1027,
-    RC_ERR_BACKUP = 1028
+    RC_ERR_BACKUP = 1028,
+    RC_ERR_WRITE_FILE = 1029
 };
 
 inline void SetResultCode(int *prc, int rc)

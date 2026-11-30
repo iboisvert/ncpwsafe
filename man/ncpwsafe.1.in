@@ -56,6 +56,8 @@ to a file as comma-separated values, with the columns UUID, Group, Title,
 User, Password and Notes.
 .Sy The file holds the passwords unencrypted ;
 delete it securely when it is no longer needed.
+If writing the file fails, for example because the disk is full, the partly
+written file is removed and the exit status is 1.
 .It Fl -change-password
 Change the password of
 .Ar database .
