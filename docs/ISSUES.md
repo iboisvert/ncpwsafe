@@ -167,8 +167,7 @@ dialog field makes ncpwsafe exit at once with exit code 1, the code for leaving 
 are lost. It doesn't crash: the exit code isn't an exception code. Displaying non-ASCII text
 works. The TUI tests found it through MSYS2's and Cygwin's tmux, which run `ncpwsafe.exe` in a
 pseudo console (ConPTY), like Windows Terminal: `tui.unicode`'s `test_search_and_delete_prompt` and
-`test_type_non_ascii_c_locale` are expected to fail on Windows, and the spike
-(`test/e2e/spike/tmux-windows-spike.sh`) types `é` in the search bar to show it. It hasn't been
+`test_type_non_ascii_c_locale` are expected to fail on Windows because of it. It hasn't been
 checked yet in classic conhost.
 
 ncpwsafe reads keys with `wget_wch()` in `ReadKey()`, so the likely cause is what ncurses'
