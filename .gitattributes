@@ -1,0 +1,2 @@
+# Shell scripts run by Cygwin bash on Windows, which rejects CRLF line endings
+*.sh text eol=lf

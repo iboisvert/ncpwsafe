@@ -12,9 +12,10 @@ Every test runs in its own temporary directory, which is also $HOME (and,
 on Windows, %USERPROFILE% and %APPDATA%), so the preferences file and
 database backups never touch the real home directory.
 
-The CLI tests run on Linux and Windows. The TUI tests need tmux, so they
-only run on Linux, and are skipped on Windows. The tests of the password
-prompts need a pseudo-terminal (`TerminalApp`), and are skipped on Windows.
+The CLI tests run on Linux and Windows. The TUI tests need tmux: on
+Windows, MSYS2's tmux, which hosts the native ncpwsafe.exe through a pseudo
+console (see tmuxdriver). The tests of the password prompts need a
+pseudo-terminal (`TerminalApp`), and are skipped on Windows.
 """
 
 import csv
@@ -106,10 +107,18 @@ class E2ETestCase(unittest.TestCase):
     maxDiff = None
 
     def setUp(self):
-        # On Linux under /tmp rather than $TMPDIR, so paths shown on screen stay short.
+        # Under a short directory rather than $TMPDIR or %TEMP%, so paths shown on
+        # screen stay short: the unlock prompt shows the first 40 characters of the
+        # database path. /tmp on Linux, \ncpwsafe-e2e on the drive of %TEMP% on Windows.
         # resolve() expands Windows 8.3 short names (C:\Users\RUNNER~1\...)
-        tmp_root = "/tmp" if not IS_WINDOWS and Path("/tmp").is_dir() else None
-        self.tmp = Path(tempfile.mkdtemp(prefix="ncpwsafe-e2e-", dir=tmp_root)).resolve()
+        if IS_WINDOWS:
+            tmp_root = Path(Path(tempfile.gettempdir()).anchor) / "ncpwsafe-e2e"
+            tmp_root.mkdir(exist_ok=True)
+            prefix = ""
+        else:
+            tmp_root = "/tmp" if Path("/tmp").is_dir() else None
+            prefix = "ncpwsafe-e2e-"
+        self.tmp = Path(tempfile.mkdtemp(prefix=prefix, dir=tmp_root)).resolve()
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.home = self.tmp / "home"
         self.home.mkdir()
@@ -380,11 +389,7 @@ class TuiTestCase(E2ETestCase):
 
 
 def require_tmux():
-    """Exit 77 (skipped) if tmux isn't available."""
-    if IS_WINDOWS:
-        # tmux can't host a native Windows console program
-        print("The TUI tests need tmux and don't run on Windows yet, skipping")
-        sys.exit(SKIP_EXIT_CODE)
+    """Exit 77 (skipped) if tmux isn't available (on Windows, MSYS2's tmux)."""
     if not os.environ.get("TMUX_BIN") or not Path(os.environ["TMUX_BIN"]).exists():
         print("tmux is not installed, skipping TUI tests")
         sys.exit(SKIP_EXIT_CODE)

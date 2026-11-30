@@ -18,7 +18,8 @@ int ExportDbCommand::Execute()
         return rc;
     }
 
-    FILE *f = fopen(output_pathname_.c_str(), "w");
+    // Binary, so that Windows doesn't write the line breaks in the notes as CR LF
+    FILE *f = fopen(output_pathname_.c_str(), "wb");
     if (!f)
     {
         return RC_ERR_CANT_OPEN_FILE;

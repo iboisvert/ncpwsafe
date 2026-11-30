@@ -17,6 +17,12 @@ file, so tests can check how the app exited.
 
 Key names are tmux's (`send-keys`): Enter, Escape, Tab, BSpace, DC, Up,
 Down, Left, Right, Home, End, PPage, NPage, C-a ... C-z.
+
+On Windows, the tmux of MSYS2 hosts the native ncpwsafe.exe: the MSYS2
+runtime gives it a pseudo console (ConPTY), which turns what ncurses'
+Windows console driver draws into the escape sequences tmux reads. That
+driver draws reverse video by swapping the colours, so the selection comes
+through as a coloured background rather than SGR 7, see `highlighted()`.
 """
 
 import itertools
@@ -24,12 +30,22 @@ import os
 import re
 import shlex
 import subprocess
+import sys
 import time
 
 DEFAULT_TIMEOUT = 10.0
 POLL_INTERVAL = 0.05
 # The terminal type inside tmux. "screen" is in every ncurses install
 TERM = "screen"
+
+IS_WINDOWS = sys.platform == "win32"
+# On Windows, the backgrounds that stand for reverse video: the console
+# driver swaps the colours of A_REVERSE text, so the selection (cyan text in
+# reverse video) has a cyan background, and the command bar keys and the
+# monochrome theme's reverse video (the default white text) a white one.
+# Other roles keep the default background, or use blue (the title), yellow
+# (the focused field) or grey, which aren't reverse video on Linux either
+_WINDOWS_REVERSE_BACKGROUNDS = {6, 14, 7, 15}
 
 _counter = itertools.count()
 _SGR = re.compile(r"\x1b\[([0-9;:]*)m")
@@ -54,18 +70,86 @@ def _row_name(run):
     return name
 
 
+def _sh_path(path):
+    """A path for the MSYS2 shell: on Windows, with forward slashes."""
+    return str(path).replace("\\", "/") if IS_WINDOWS else str(path)
+
+
+class _SgrState:
+    """The reverse video flag and colours that SGR escape sequences set."""
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.reverse, self.fg, self.bg = False, None, None
+
+    def apply(self, params):
+        codes = [int(c) if c.isdigit() else 0 for c in re.split("[;:]", params)] if params else [0]
+        i = 0
+        while i < len(codes):
+            code = codes[i]
+            if code == 0:
+                self.reset()
+            elif code == 7:
+                self.reverse = True
+            elif code == 27:
+                self.reverse = False
+            elif 30 <= code <= 37:
+                self.fg = code - 30
+            elif 90 <= code <= 97:
+                self.fg = code - 90 + 8
+            elif code == 39:
+                self.fg = None
+            elif 40 <= code <= 47:
+                self.bg = code - 40
+            elif 100 <= code <= 107:
+                self.bg = code - 100 + 8
+            elif code == 49:
+                self.bg = None
+            elif code in (38, 48):
+                # 38;5;N (256 colours) or 38;2;R;G;B (direct colour)
+                if i + 2 < len(codes) and codes[i + 1] == 5:
+                    if code == 38:
+                        self.fg = codes[i + 2]
+                    else:
+                        self.bg = codes[i + 2]
+                    i += 2
+                elif i + 1 < len(codes) and codes[i + 1] == 2:
+                    if code == 38:
+                        self.fg = None
+                    else:
+                        self.bg = None
+                    i += 4
+            i += 1
+
+    def selected(self, colour_reverse):
+        if self.reverse:
+            return True
+        return colour_reverse and self.bg in _WINDOWS_REVERSE_BACKGROUNDS
+
+
 class TimeoutError(AssertionError):
     pass
 
 
 class TmuxApp:
 
-    def __init__(self, tmux_bin, env, cwd, exit_file, cols=100, rows=30):
+    def __init__(self, tmux_bin, env, cwd, exit_file, cols=100, rows=30, colour_reverse=IS_WINDOWS):
         self.tmux_bin = str(tmux_bin)
         self.env = dict(env)
         # Shorten ncurses' wait after Escape so Esc is handled promptly
         self.env.setdefault("ESCDELAY", "25")
         self.env.pop("TMUX", None)  # Running inside tmux must not matter
+        if IS_WINDOWS:
+            # The pane runs MSYS2's sh, mv and sleep, found next to tmux
+            tmux_dir = os.path.dirname(self.tmux_bin)
+            self.env["PATH"] = tmux_dir + os.pathsep + self.env.get("PATH", "")
+            # Pass ncpwsafe's arguments as they are, MSYS2 would otherwise
+            # rewrite those that look like POSIX paths
+            self.env["MSYS2_ARG_CONV_EXCL"] = "*"
+        # Treat the backgrounds that stand for reverse video as reverse video, see highlighted()
+        self.colour_reverse = colour_reverse
         self.cwd = str(cwd)
         self.exit_file = exit_file
         self.cols, self.rows = cols, rows
@@ -75,7 +159,8 @@ class TmuxApp:
     # tmux ---------------------------------------------------------------
 
     def tmux(self, *args, check=True):
-        proc = subprocess.run([self.tmux_bin, "-L", self.socket, "-f", os.devnull, *args],
+        # /dev/null rather than os.devnull, which is "nul" on Windows: MSYS2's tmux reads it
+        proc = subprocess.run([self.tmux_bin, "-L", self.socket, "-f", "/dev/null", *args],
                               env=self.env, cwd=self.cwd, capture_output=True, text=True,
                               timeout=DEFAULT_TIMEOUT, check=False)
         if check and proc.returncode != 0:
@@ -84,8 +169,8 @@ class TmuxApp:
 
     def start(self, argv):
         """Start `argv` in a new tmux session sized cols x rows."""
-        cmd = " ".join(shlex.quote(str(a)) for a in argv)
-        exit_file = shlex.quote(str(self.exit_file))
+        cmd = " ".join(shlex.quote(str(a)) for a in [_sh_path(argv[0]), *argv[1:]])
+        exit_file = shlex.quote(_sh_path(self.exit_file))
         # Write the exit code, then linger briefly so the final screen can be read
         shell = f"{cmd}; echo $? > {exit_file}.tmp && mv {exit_file}.tmp {exit_file}; sleep 2"
         self.tmux("start-server", ";",
@@ -143,6 +228,10 @@ class TmuxApp:
 
         The command bar keys on the bottom row are also reverse video, they are
         left out unless `include_command_bar`.
+
+        With `colour_reverse` (on Windows), text on a background that stands
+        for reverse video counts as reverse video too, see
+        _WINDOWS_REVERSE_BACKGROUNDS.
         """
         runs = []
         lines = self._capture(True).split("\n")[:self.rows]
@@ -150,25 +239,38 @@ class TmuxApp:
             lines = lines[:self.rows - 1]
         for line in lines:
             line = _OTHER_ESC.sub("", line).translate(_BOX_TO_ACS)
-            reverse, current, pos = False, [], 0
+            state, current, pos = _SgrState(), [], 0
+            selected = False
             for m in _SGR.finditer(line + "\x1b[0m"):
-                if reverse:
+                if selected:
                     current.append(line[pos:m.start()])
                 pos = m.end()
-                codes = [c for c in re.split("[;:]", m.group(1)) if c] or ["0"]
                 # The state after the whole sequence counts: "0;7" stays in reverse video
-                now_reverse = reverse
-                for code in codes:
-                    if code == "7":
-                        now_reverse = True
-                    elif code in ("0", "27"):
-                        now_reverse = False
-                if reverse and not now_reverse:
+                state.apply(m.group(1))
+                now_selected = state.selected(self.colour_reverse)
+                if selected and not now_selected:
                     if "".join(current).strip():
                         runs.append(_row_name("".join(current)))
                     current = []
-                reverse = now_reverse
+                selected = now_selected
         return runs
+
+    def _settled(self, text, deadline):
+        """On Windows, the screen once it has stopped changing, starting from `text`.
+
+        The pseudo console passes what ncurses draws on to tmux in pieces, so
+        a screen can be caught half drawn: a dialog's title before its fields.
+        Tests check the rest of the screen that wait_for() returns, so on
+        Windows it returns only once two captures in a row are the same."""
+        if not IS_WINDOWS:
+            return text
+        while time.monotonic() < deadline:
+            time.sleep(POLL_INTERVAL)
+            now = self.text()
+            if now == text:
+                break
+            text = now
+        return text
 
     def wait_for(self, pattern, timeout=DEFAULT_TIMEOUT, regex=False):
         """Wait until `pattern` (text, or a regex if `regex`) is on screen. Returns the screen text."""
@@ -176,7 +278,7 @@ class TmuxApp:
         while True:
             text = self.text()
             if (re.search(pattern, text, re.M) if regex else pattern in text):
-                return text
+                return self._settled(text, deadline)
             if time.monotonic() > deadline:
                 raise TimeoutError(f"Timed out waiting for {pattern!r}, screen is:\n{text}")
             time.sleep(POLL_INTERVAL)
@@ -206,7 +308,8 @@ class TmuxApp:
     def pid(self):
         """The process id of the program, or None if it isn't running.
 
-        The program is a child of the shell started in the tmux pane."""
+        The program is a child of the shell started in the tmux pane.
+        Linux only: it reads /proc."""
         shell_pid = self.tmux("display-message", "-p", "-t", "main", "#{pane_pid}").stdout.strip()
         try:
             with open(f"/proc/{shell_pid}/task/{shell_pid}/children") as f:

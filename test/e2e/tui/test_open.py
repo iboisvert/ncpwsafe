@@ -135,7 +135,7 @@ class OpenTest(e2elib.TuiTestCase):
         app.wait_for("Enter View")
         self.assertAccountsShown(app)
 
-    @unittest.skipIf(os.getuid() == 0, "/proc/<pid> files are owned by root anyway")
+    @unittest.skipIf(hasattr(os, "getuid") and os.getuid() == 0, "/proc/<pid> files are owned by root anyway")
     @unittest.skipUnless(Path("/proc/self/task").is_dir(), "needs Linux /proc")
     def test_core_dumps_disabled_in_release(self):
         # Release builds call prctl(PR_SET_DUMPABLE, 0) so the decrypted

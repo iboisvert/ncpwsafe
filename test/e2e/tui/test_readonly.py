@@ -55,8 +55,10 @@ class ReadOnlyTest(e2elib.TuiTestCase):
         app.send("Down", "Down", "Down")
         app.wait_highlighted("Chequing")
         app.send("Enter")
-        screen = app.wait_for("View Account")
-        self.assertRegex(screen, r"User: +alice")
+        # Wait for the field rather than the title: on Windows the pseudo console
+        # passes the dialog on in pieces, so the title can be there before the fields
+        screen = app.wait_for(r"User: +alice", regex=True)
+        self.assertIn("View Account", screen)
         bar = app.screen()[-1]
         self.assertIn("^X Exit", bar)
         self.assertNotIn("^S", bar)

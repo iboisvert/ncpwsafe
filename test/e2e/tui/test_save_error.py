@@ -14,6 +14,8 @@ RETRY = "Retry?"
 
 
 @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root can write to a read-only directory")
+# Windows ignores the read-only attribute of a directory, so saving doesn't fail there
+@unittest.skipIf(e2elib.IS_WINDOWS, "a read-only directory can still be written to on Windows")
 class SaveErrorTest(e2elib.TuiTestCase):
 
     def open_locked_db(self):

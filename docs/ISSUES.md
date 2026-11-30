@@ -94,3 +94,103 @@ and it is never rotated out.
 override `Canonical(path, ec)` in `FilesystemMock`, and keep the original path when canonicalizing
 fails. Then add unit tests that the backups are recorded in the injected `Prefs` and that
 `backup-count` removes the oldest.
+
+## 5. Resizing the console doesn't lay out the screen again on Windows
+
+**Severity:** Important
+
+On Windows, when the console window is resized, ncpwsafe keeps drawing at its old size. The TUI
+tests found this through MSYS2's tmux, which runs `ncpwsafe.exe` in a pseudo console (ConPTY), the
+same way Windows Terminal does: after a resize from 100x30 to 80x24, the pseudo console re-wraps
+the old 100-column rows at 80 columns, and the accounts list, dialogs and command bar are never
+drawn again at the new size. Every case in `test/e2e/tui/test_resize.py` fails, so `tui.resize`
+is skipped on Windows.
+
+The resize reaches the pseudo console, so it is likely that ncurses' Windows console driver
+doesn't turn the console's `WINDOW_BUFFER_SIZE_EVENT` into `KEY_RESIZE` (or does, but without
+updating `LINES` and `COLS`), and the modal loops never see one. It hasn't been checked yet whether
+it happens in classic conhost too, or only through a pseudo console.
+
+**Fix:** check what `ReadKey()` returns after a resize on Windows, in Windows Terminal and in
+conhost. If ncurses delivers no `KEY_RESIZE`, either fix the ncurses port (`ports/ncurses`) or
+watch for size changes in `ReadKey()` on Windows (`GetConsoleScreenBufferInfo()`, in `Win32.cpp`),
+call `resize_term()` and return `KEY_RESIZE`. Then stop skipping `tui.resize` on Windows.
+
+## 6. The unlock prompt cuts long database paths off at 40 characters
+
+**Severity:** Minor
+
+`SafeCombinationPromptDlg::Show()` in `src/SafeCombinationPromptDlg.cpp` shows the database path
+in a form field 40 columns wide. The field is dynamic (`O_STATIC` is off), so it holds the whole
+path, `GetValue()` returns all of it, and a user who moves into the field can scroll along it.
+Only what is shown is cut: the first 40 columns, so a longer path loses its end, and the part that
+is lost is the file name, the part that tells the user which database they are unlocking. Windows
+paths are usually long (`C:\Users\<name>\Documents\...` is already over 25 characters), so it is
+common there. The TUI tests keep their paths short so the tests can see the whole path (the
+`\ncpwsafe-e2e` temp directory on Windows, see `test/README.md`).
+
+**Fix (proposed):**
+
+1. Size the field to the path, within limits: `clamp(DisplayWidth(path) + 1, 40, available)`,
+   where `available` is the terminal width less the dialog's border, margins and the `Database:`
+   label. `Dialog` lays every field out at the widest field's width (`max_field_width_`), so the
+   password field widens too, which does no harm. Work the width out again when the terminal is
+   resized, in the dialog's resize handler. This alone fixes most paths on a terminal of usual size.
+2. When the path still doesn't fit, cut it at the start, not the end, while the field isn't being
+   edited: `…/Documents/Banking/accounts.dat`. Add `FitTextStart(text, width, ellipsis)` next to
+   `FitText()` in `Utils.{h,cpp}`, measuring with `DisplayWidth()` and using `Theme`'s ellipsis
+   symbol (`...` without UTF-8). `Dialog` already draws multi-row fields over an empty form field
+   (`TextArea`); give a single-row field a display text the same way, drawn while the field isn't
+   active, and when it becomes active, give the form the real value with the cursor at its end, so
+   editing works as now.
+
+**Alternative:** no drawing over the field. When the field is set up, move its cursor to the end of
+the line (`REQ_END_LINE`), so the form scrolls to show the file name. It is less code, but it shows
+no ellipsis, so the user can't see that the start is missing, and whether ncurses keeps a field's
+scroll position once it isn't the current field has to be tried.
+
+**Tests:** unit tests of `FitTextStart` (short text, an exact fit, a cut, wide characters at the
+cut, a width smaller than the ellipsis); a TUI test that opens a database in a deeply nested
+directory and checks that the file name is on screen, with the whole path at 100 columns and the
+ellipsis at 60, that moving into the field and pressing Enter still unlocks the file (the value is
+kept), and that a resize fits the path again (on Windows, once #5 is fixed).
+
+**Open question, to be resolved later:** the fix (1 and 2) or the alternative. Part 1 is worth
+doing either way.
+
+## 7. Typing a non-ASCII character makes ncpwsafe exit on Windows
+
+**Severity:** Important
+
+On Windows, typing a character outside ASCII (`é`, `日`, Cyrillic) in the search bar or in a
+dialog field makes ncpwsafe exit at once with exit code 1, the code for leaving without saving, so unsaved changes
+are lost. It doesn't crash: the exit code isn't an exception code. Displaying non-ASCII text
+works. The TUI tests found it through MSYS2's and Cygwin's tmux, which run `ncpwsafe.exe` in a
+pseudo console (ConPTY), like Windows Terminal: `tui.unicode`'s `test_search_and_delete_prompt` and
+`test_type_non_ascii_c_locale` are expected to fail on Windows because of it. It hasn't been
+checked yet in classic conhost.
+
+ncpwsafe reads keys with `wget_wch()` in `ReadKey()`, so the likely cause is what ncurses'
+Windows console driver returns for a key event that carries a non-ASCII `UnicodeChar` (`ERR`, or
+a value a modal loop takes for its exit key).
+
+**Fix:** log what `ReadKey()` gets for `é` on Windows, then fix the case in `ReadKey()` (or in
+the ncurses port, `ports/ncurses`). Remove the `expected_failure_if(IS_WINDOWS)` from the two
+tests in the same change.
+
+## 8. Wide characters are measured as one column on Windows
+
+**Severity:** Minor
+
+`DisplayWidth()` in `src/Utils.cpp` counts every character as one column on Windows, because
+MSVC has no `wcwidth()`. So East Asian wide characters, which take two columns on screen, are
+measured at half their width: notes made of them aren't wrapped, and run past the edge of the
+field, and titles of them throw off the columns of the accounts list. `wchar_t` is UTF-16 on
+Windows too, so characters outside the Basic Multilingual Plane reach `DisplayWidth()` as two
+surrogates. `tui.edit`'s `test_notes_wrap_long_lines` is expected to fail on Windows.
+
+**Fix:** compute the width with ICU, which ncpwsafe already uses: 2 for East Asian Wide and
+Fullwidth characters (`u_getIntPropertyValue(c, UCHAR_EAST_ASIAN_WIDTH)`), 0 for combining marks
+and format characters, decoding UTF-8 to code points rather than through `mbrtowc()`. Check that
+ncurses' Windows console driver gives these characters the same widths, then add unit tests of
+`DisplayWidth()` with wide characters.

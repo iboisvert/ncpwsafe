@@ -2,7 +2,7 @@
 #   CLI tests (label "cli") run the non-interactive commands.
 #   TUI tests (label "tui") drive the ncurses UI inside a detached tmux server.
 # Both are Python 3 (standard library only) and carry the "e2e" label.
-# The CLI tests run on Linux and Windows, the TUI tests only on Linux.
+# Both run on Linux and Windows; on Windows the TUI tests use MSYS2's tmux.
 # See test/README.md.
 
 find_package(Python3 COMPONENTS Interpreter)
@@ -10,7 +10,8 @@ if(NOT Python3_Interpreter_FOUND)
     message(WARNING "Python 3 not found, end-to-end tests are disabled")
     return()
 endif()
-find_program(TMUX_EXECUTABLE tmux)
+# On Windows, MSYS2's tmux (pacman -S tmux), which can host native console programs
+find_program(TMUX_EXECUTABLE tmux HINTS "C:/msys64/usr/bin")
 if(NOT TMUX_EXECUTABLE)
     message(STATUS "tmux not found, TUI end-to-end tests will be skipped")
 endif()
