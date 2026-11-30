@@ -45,9 +45,10 @@ Some TUI tests are skipped on Windows:
   saving doesn't fail.
 
 And some TUI tests are expected to fail on Windows (`expected_failure_if(IS_WINDOWS)`),
-because of Windows bugs: typing a non-ASCII character makes ncpwsafe exit
-([#35](https://github.com/iboisvert/ncpwsafe/issues/35), two `tui.unicode` tests), and wide characters are measured as
-one column ([#36](https://github.com/iboisvert/ncpwsafe/issues/36), `tui.edit`'s `test_notes_wrap_long_lines`).
+because of Windows bugs: wide characters are measured as one column
+([#36](https://github.com/iboisvert/ncpwsafe/issues/36), `tui.edit`'s `test_notes_wrap_long_lines`),
+and drawn with a gap after them when typed into a field (also #36,
+`tui.unicode`'s `test_type_non_ascii_c_locale`).
 
 The CLI tests that answer password prompts are skipped too, because they
 need a pseudo-terminal (see [Password prompts](#password-prompts)).

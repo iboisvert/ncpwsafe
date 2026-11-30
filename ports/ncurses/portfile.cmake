@@ -4,7 +4,8 @@
 # Upstream only supports `!windows | mingw`. ncurses can be built with MSVC
 # using its Windows console terminal driver (win32con), which talks to the
 # console through the Win32 API instead of a terminfo database. The changes
-# from upstream are confined to the VCPKG_TARGET_IS_WINDOWS branches below.
+# from upstream are confined to the VCPKG_TARGET_IS_WINDOWS branches below,
+# and to win32con-unicode-input.patch, which changes only the console driver.
 
 set(NCURSES_TARGET_IS_MSVC OFF)
 if(VCPKG_TARGET_IS_WINDOWS AND NOT VCPKG_TARGET_IS_MINGW)
@@ -26,6 +27,9 @@ vcpkg_download_distfile(
 vcpkg_extract_source_archive(
     SOURCE_PATH
     ARCHIVE "${ARCHIVE_PATH}"
+    PATCHES
+        # Non-ASCII keys made wget_wch() return ERR with the Windows console driver
+        win32con-unicode-input.patch
 )
 
 vcpkg_list(SET OPTIONS)

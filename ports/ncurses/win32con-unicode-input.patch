@@ -1,0 +1,127 @@
+Read keys in ncurses' Windows console driver as UTF-16, and return them as UTF-8.
+
+The driver read keys with ReadConsoleInputA() and passed on the event's
+AsciiChar: a byte of the console's input code page, and a signed char, so a
+byte of 0x80 or more came out as a negative int. With the input code page set
+to UTF-8, as ncpwsafe sets it, a non-ASCII key gave wget_wch() part of its
+UTF-8 bytes at most, and it returned ERR (and ncpwsafe's modal loops, which
+end on ERR, closed). console_twait(), which waits for a key when there is a
+timeout, also dropped such keys: it took a key event with an AsciiChar of 0
+for a function key, and threw it away when it wasn't one.
+
+Now both read the event's UnicodeChar (ReadConsoleInputW(),
+PeekConsoleInputW()). _nc_mingw_console_read() returns a character outside
+ASCII as its UTF-8 bytes, one per call, putting a surrogate pair together
+first, and console_twait() reports the bytes still to be returned as input.
+
+--- a/ncurses/win32con/win_driver.c
++++ b/ncurses/win32con/win_driver.c
+@@ -143,6 +143,12 @@
+     CONSOLE_SCREEN_BUFFER_INFO SBI;
+     CONSOLE_SCREEN_BUFFER_INFO save_SBI;
+     CONSOLE_CURSOR_INFO save_CI;
++    /* The UTF-8 bytes of the last character read, still to be returned */
++    char pending[8];
++    int npending;
++    int ipending;
++    /* A high surrogate read, waiting for its low surrogate */
++    WCHAR surrogate;
+ } CON;
+ 
+ static BOOL console_initialized = FALSE;
+@@ -1545,7 +1551,7 @@
+     (void) evl;			/* TODO: implement wgetch-events */
+ #endif
+ 
+-#define CONSUME() ReadConsoleInput(fd,&inp_rec,1,&nRead)
++#define CONSUME() ReadConsoleInputW(fd,&inp_rec,1,&nRead)
+ 
+     assert(sp);
+ 
+@@ -1557,6 +1563,12 @@
+ 
+     memset(&inp_rec, 0, sizeof(inp_rec));
+ 
++    /* The rest of a character already read is input, though not in the console's queue */
++    if ((mode & TW_INPUT) && CON.ipending < CON.npending) {
++	code = TW_INPUT;
++	goto end;
++    }
++
+     while (true) {
+ 	GetSystemTimeAsFileTime(&fstart);
+ 	rc = WaitForSingleObject(fd, (DWORD) milliseconds);
+@@ -1571,13 +1583,13 @@
+ 	    if (mode) {
+ 		b = GetNumberOfConsoleInputEvents(fd, &nRead);
+ 		if (b && nRead > 0) {
+-		    b = PeekConsoleInput(fd, &inp_rec, 1, &nRead);
++		    b = PeekConsoleInputW(fd, &inp_rec, 1, &nRead);
+ 		    if (b && nRead > 0) {
+ 			switch (inp_rec.EventType) {
+ 			case KEY_EVENT:
+ 			    if (mode & TW_INPUT) {
+ 				WORD vk = inp_rec.Event.KeyEvent.wVirtualKeyCode;
+-				char ch = inp_rec.Event.KeyEvent.uChar.AsciiChar;
++				WCHAR ch = inp_rec.Event.KeyEvent.uChar.UnicodeChar;
+ 
+ 				if (inp_rec.Event.KeyEvent.bKeyDown) {
+ 				    if (0 == ch) {
+@@ -2120,7 +2132,12 @@
+ 
+     T((T_CALLED("_nc_mingw_console_read(%p)"), sp));
+ 
+-    while ((b = ReadConsoleInput(fd, &inp_rec, 1, &nRead))) {
++    if (CON.ipending < CON.npending) {
++	*buf = (int) (unsigned char) CON.pending[CON.ipending++];
++	returnCode(1);
++    }
++
++    while ((b = ReadConsoleInputW(fd, &inp_rec, 1, &nRead))) {
+ 	if (b && nRead > 0) {
+ 	    if (rc < 0)
+ 		rc = 0;
+@@ -2128,7 +2145,42 @@
+ 	    if (inp_rec.EventType == KEY_EVENT) {
+ 		if (!inp_rec.Event.KeyEvent.bKeyDown)
+ 		    continue;
+-		*buf = (int) inp_rec.Event.KeyEvent.uChar.AsciiChar;
++		{
++		    /*
++		     * Read the character as UTF-16 and return it as UTF-8, a byte
++		     * at a time, for wget_wch() to put together. AsciiChar is a
++		     * byte of the console's input code page, and a signed char.
++		     */
++		    WCHAR wch = inp_rec.Event.KeyEvent.uChar.UnicodeChar;
++		    if (wch >= 0xD800 && wch < 0xDC00) {
++			CON.surrogate = wch;
++			continue;
++		    }
++		    if (wch >= 0x80) {
++			WCHAR wcs[2];
++			int nw = 0;
++			if (wch >= 0xDC00 && wch < 0xE000) {
++			    if (CON.surrogate == 0)
++				continue;
++			    wcs[nw++] = CON.surrogate;
++			}
++			wcs[nw++] = wch;
++			CON.surrogate = 0;
++			CON.npending = WideCharToMultiByte(CP_UTF8, 0, wcs, nw,
++							   CON.pending,
++							   (int) sizeof(CON.pending),
++							   NULL, NULL);
++			if (CON.npending <= 0) {
++			    CON.npending = 0;
++			    continue;
++			}
++			CON.ipending = 1;
++			*buf = (int) (unsigned char) CON.pending[0];
++			break;
++		    }
++		    CON.surrogate = 0;
++		    *buf = (int) wch;
++		}
+ 		vk = inp_rec.Event.KeyEvent.wVirtualKeyCode;
+ 		/*
+ 		 * There are 24 virtual function-keys (defined in winuser.h),
