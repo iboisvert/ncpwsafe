@@ -106,6 +106,16 @@ int CopyTextToClipboard(const std::string &text);
  */
 PasswordPromptResult ReadConsolePassword(const char *prompt, std::string &password);
 
+/**
+ * The size of the console window, in the active screen buffer (the one ncurses draws in).
+ *
+ * ncurses' Windows console driver doesn't ask for the console's resize events, so it never
+ * returns `KEY_RESIZE`; `ReadKey()` checks this size instead.
+ *
+ * @returns `false` if the process has no console
+ */
+bool ConsoleWindowSize(int &rows, int &cols);
+
 }  // namespace win32
 
 #endif  // #ifdef _WIN32

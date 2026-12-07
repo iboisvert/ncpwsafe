@@ -50,11 +50,15 @@ class OpenTest(e2elib.TuiTestCase):
         db, _ = self.make_db()
         app = self.start(db)
         app.wait_for("Unlock Database")
+        app.wait_cursor_visible()
         app.type("not the password")
         app.send("Enter")
         app.wait_for("Incorrect password")
         app.send("Enter")
         app.wait_gone("Incorrect password")
+        # The message box hid the cursor, and closing it shows it again. On Windows, ncurses'
+        # console driver made curs_set() return ERR, so the cursor stayed hidden (#40)
+        app.wait_cursor_visible()
         # Back at the prompt with the wrong password still in the field
         app.send(*["BSpace"] * len("not the password"))
         app.type(e2elib.SMALL_PASSWORD)

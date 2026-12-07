@@ -1,5 +1,7 @@
 /* Copyright 2022 Ian Boisvert */
+#include <cerrno>
 #include <cstdio>
+#include <filesystem>
 #include "PWSafeApp.h"
 #include "ProgArgs.h"
 #include "ExportDbCommand.h"
@@ -24,11 +26,11 @@ int ExportDbCommand::Execute()
     {
         return RC_ERR_CANT_OPEN_FILE;
     }
-    // A deleter type rather than decltype(&fclose), whose attributes (glibc's __nonnull)
-    // a template argument can't keep (-Wignored-attributes)
+    // Closes the file if an exception leaves early; the end of Execute() closes it itself,
+    // to check the result. A deleter type rather than decltype(&fclose), whose attributes
+    // (glibc's __nonnull) a template argument can't keep (-Wignored-attributes)
     struct FileCloser
     {
-        // Write errors aren't reported (#31)
         void operator()(FILE *file) const { (void)fclose(file); }
     };
     std::unique_ptr<FILE, FileCloser> pf{f};
@@ -42,6 +44,28 @@ int ExportDbCommand::Execute()
         fprintf(f, "%s,\"%s\",\"%s\",\"%s\",\"%s\",\"%s\"\n",
                 rec.GetField(FT_UUID, ""), rec.GetField(FT_GROUP, ""), rec.GetField(FT_TITLE, ""),
                 rec.GetField(FT_USER, ""), rec.GetField(FT_PASSWORD, ""), rec.GetField(FT_NOTES, ""));
+    }
+
+    // A failed fprintf() sets the stream's error flag, and fclose() writes out what is still
+    // buffered, so a full disk may show only there
+    bool failed = ferror(f) != 0;
+    int write_errno = errno;
+    if (fclose(pf.release()) != 0 && !failed)
+    {
+        failed = true;
+        write_errno = errno;
+    }
+    if (failed)
+    {
+        // Don't leave a truncated export that looks complete. Only a regular file, though:
+        // never remove a device or a pipe the user exported to
+        std::error_code ec;
+        if (std::filesystem::is_regular_file(output_pathname_, ec))
+        {
+            (void)std::filesystem::remove(output_pathname_, ec);
+        }
+        errno = write_errno;  // For the caller's message
+        return RC_ERR_WRITE_FILE;
     }
 
     return RC_SUCCESS;

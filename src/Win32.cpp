@@ -471,6 +471,23 @@ PasswordPromptResult ReadConsolePassword(const char *prompt, std::string &passwo
     return result;
 }
 
+bool ConsoleWindowSize(int &rows, int &cols)
+{
+    // CONOUT$ is the active screen buffer: ncurses draws in one of its own, not in the one
+    // standard output was given
+    HANDLE output = OpenConsole(L"CONOUT$");
+    if (output == INVALID_HANDLE_VALUE)
+        return false;
+    CONSOLE_SCREEN_BUFFER_INFO info;
+    const BOOL ok = GetConsoleScreenBufferInfo(output, &info);
+    CloseHandle(output);
+    if (!ok)
+        return false;
+    rows = info.srWindow.Bottom - info.srWindow.Top + 1;
+    cols = info.srWindow.Right - info.srWindow.Left + 1;
+    return true;
+}
+
 }  // namespace win32
 
 #endif  // #ifdef _WIN32

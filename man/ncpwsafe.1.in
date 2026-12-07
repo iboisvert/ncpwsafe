@@ -56,6 +56,8 @@ to a file as comma-separated values, with the columns UUID, Group, Title,
 User, Password and Notes.
 .Sy The file holds the passwords unencrypted ;
 delete it securely when it is no longer needed.
+If writing the file fails, for example because the disk is full, the partly
+written file is removed and the exit status is 1.
 .It Fl -change-password
 Change the password of
 .Ar database .
@@ -398,8 +400,18 @@ Answer a question.
 The preferences file is an INI file of
 .Ar key No = Ar value
 lines.
+Lines that start with
+.Ql #
+or
+.Ql \&;
+are comments, and keys in a
+.Li [ Ns Ar section Ns Li ]
+are ignored.
 .Nm
-reads it at startup and writes it when the user interface exits.
+reads it at startup and writes it when the user interface exits, with one
+.Ar key No = Ar value
+line for each preference: the comments, the sections and the order of the
+lines are not kept.
 .Bl -tag -width Ds
 .It Cm db-pathname Ns = Ns Ar file
 The database to open when none is given on the command line.

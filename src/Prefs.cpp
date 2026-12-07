@@ -114,8 +114,14 @@ template void Prefs::Set<std::string>(const std::string &, std::string);
 int IniHandler(confini::IniDispatch *dispatch, void *user_data)
 {
     using namespace confini;
+    // libconfini dispatches every node: comments, sections, disabled (commented out) keys
+    // too. Only keys outside sections are preferences; keys in sections are left for the
+    // features that will use them
+    if (dispatch->type != IniNodeType::INI_KEY || dispatch->at_len != 0)
+    {
+        return 0;
+    }
     Prefs *prefs = static_cast<Prefs*>(user_data);
-    assert(dispatch->type == IniNodeType::INI_KEY);
     std::string key = dispatch->data;
     std::string value = dispatch->value;
     prefs->prefs_[key] = value;

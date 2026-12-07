@@ -1,0 +1,29 @@
+Report success from curs_set() in ncurses' Windows console driver.
+
+wcon_cursorSet() always returned -1, which is ERR, so curs_set() returned
+ERR instead of the previous visibility whenever it changed the cursor. A
+program that hides the cursor and later restores the value curs_set()
+returned (curs_set(saved)) then called curs_set(ERR), which does nothing,
+and the cursor stayed hidden. It now returns OK when SetConsoleCursorInfo()
+succeeds, and visibility 1 and 2 show the cursor even if it was hidden
+when the driver started.
+
+--- a/ncurses/win32con/win_driver.c
++++ b/ncurses/win32con/win_driver.c
+@@ -1750,12 +1750,15 @@
+ 	    this_CI.bVisible = FALSE;
+ 	    break;
+ 	case 1:
++	    this_CI.bVisible = TRUE;
+ 	    break;
+ 	case 2:
++	    this_CI.bVisible = TRUE;
+ 	    this_CI.dwSize = 100;
+ 	    break;
+ 	}
+-	SetConsoleCursorInfo(CON.hdl, &this_CI);
++	if (SetConsoleCursorInfo(CON.hdl, &this_CI))
++	    res = OK;
+     }
+     returnCode(res);
+ }

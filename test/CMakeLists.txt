@@ -5,6 +5,7 @@ add_executable(unittests
     AutoSignOff-tests.cpp
     PWSafeApp-tests.cpp
     Policy-tests.cpp
+    Prefs-tests.cpp
     TextArea-tests.cpp
     Theme-tests.cpp
     Utils-tests.cpp

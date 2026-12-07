@@ -116,6 +116,17 @@ class ExportTest(e2elib.E2ETestCase):
         self.assertNotEqual(proc.returncode, 0)
         self.assertIn("creating export file", proc.stderr)
 
+    @unittest.skipIf(e2elib.IS_WINDOWS or not os.path.exists("/dev/full"), "needs /dev/full")
+    def test_write_error(self):
+        # Every write to /dev/full fails with ENOSPC, as on a full disk. --export-db
+        # used to ignore write errors, and exit 0 with the export truncated
+        db, pw = self.make_db()
+        proc = self.run_ncpwsafe("--export-db", "--force", "--password-file", pw, "-o", "/dev/full", db)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertNotCrashed(proc)
+        self.assertIn("writing export file", proc.stderr)
+        self.assertTrue(os.path.exists("/dev/full"))  # Not removed: it isn't a regular file
+
     def test_output_directory_missing(self):
         db, pw = self.make_db()
         out = self.tmp / "no-such-dir" / "out.csv"

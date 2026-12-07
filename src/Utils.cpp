@@ -11,6 +11,7 @@
 #include <cwchar>
 #include <cwctype>
 #include <algorithm>
+#include <chrono>
 #include <initializer_list>
 #ifdef HAVE_LANGINFO_H
 #include <langinfo.h>
@@ -303,39 +304,93 @@ bool SetUtf8CtypeLocale()
     return false;
 }
 
+#ifdef _WIN32
+/** How often `WaitForKey()` checks the size of the console on Windows */
+static constexpr int RESIZE_CHECK_MS = 200;
+
+/**
+ * ncurses' Windows console driver never returns `KEY_RESIZE`: it doesn't ask for the
+ * console's resize events. So check the size of the console window, and if it has changed
+ * since the last check, and isn't the size of the screen already, resize the screen to it.
+ * @returns `true` if the screen was resized
+ */
+static bool ResizedConsole()
+{
+    static int last_rows = -1, last_cols = -1;
+    int rows = 0, cols = 0;
+    if (!win32::ConsoleWindowSize(rows, cols) || (rows == last_rows && cols == last_cols))
+    {
+        return false;
+    }
+    last_rows = rows;
+    last_cols = cols;
+    if (rows == LINES && cols == COLS)
+    {
+        return false;
+    }
+    return resize_term(rows, cols) == CURSES_OK;
+}
+#endif
+
+/** Milliseconds of a steady clock, for `WaitForKey()` without an idle timer */
+static int64_t SteadyNowMs()
+{
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
 /**
  * `wget_wch()`, but if an idle timer is set, wait in steps of at most a second so that
- * the timer is checked, and throw `AutoSignOff` when it expires.
+ * the timer is checked, and throw `AutoSignOff` when it expires. On Windows, wait in
+ * shorter steps, to check the size of the console, and return `KEY_RESIZE` when it changes.
  */
 static int WaitForKey(WINDOW *win, wint_t &key)
 {
     IdleTimer *timer = GetKeyIdleTimer();
-    if (timer == nullptr || !timer->Enabled() || win == nullptr)
+    const bool timed = timer != nullptr && timer->Enabled() && win != nullptr;
+#ifdef _WIN32
+    const bool check_size = win != nullptr;
+#else
+    const bool check_size = false;
+#endif
+    if (!timed && !check_size)
     {
         return wget_wch(win, &key);
     }
     for (;;)
     {
-        if (timer->Expired())
+        if (timed && timer->Expired())
         {
             wtimeout(win, -1);
             throw AutoSignOff();
         }
-        const int wait_ms = static_cast<int>(std::min<int64_t>(std::max<int64_t>(timer->RemainingMs(), 1), 1000));
-        const int64_t start = timer->Now();
+        int wait_ms = timed ? static_cast<int>(std::min<int64_t>(std::max<int64_t>(timer->RemainingMs(), 1), 1000))
+                            : 1000;
+#ifdef _WIN32
+        wait_ms = std::min(wait_ms, RESIZE_CHECK_MS);
+#endif
+        const int64_t start = timed ? timer->Now() : SteadyNowMs();
         wtimeout(win, wait_ms);
         const int rc = wget_wch(win, &key);
         wtimeout(win, -1);
         if (rc != ERR)
         {
-            if (!(rc == KEY_CODE_YES && key == KEY_RESIZE))
+            if (timed && !(rc == KEY_CODE_YES && key == KEY_RESIZE))
             {
                 // A key was pressed. Resizing the terminal doesn't count as input
                 timer->Touch();
             }
             return rc;
         }
-        if (timer->Now() - start < wait_ms / 2 && !timer->Expired())
+#ifdef _WIN32
+        if (ResizedConsole())
+        {
+            key = KEY_RESIZE;
+            return KEY_CODE_YES;
+        }
+#endif
+        const int64_t elapsed = (timed ? timer->Now() : SteadyNowMs()) - start;
+        if (elapsed < wait_ms / 2 && !(timed && timer->Expired()))
         {
             // ERR long before the timeout: an error, not a timeout. Return it, as
             // without a timer, rather than calling wget_wch() again at once forever

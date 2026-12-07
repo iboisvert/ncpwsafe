@@ -33,21 +33,22 @@ runtime runs the native `ncpwsafe.exe` in a pseudo console (ConPTY), the
 same way Windows Terminal does, and tmux reads the screen that it draws.
 Keep MSYS2's pseudo console support on (it is, unless `MSYS` contains
 `disable_pcon`): without it, ncpwsafe has no console and exits at once.
+`tmuxdriver` adds `noglob` to `MSYS`, so that the MSYS2 runtime passes
+tmux's arguments as they are rather than expanding `*` and braces in them.
 Cygwin's tmux works too, but CI uses MSYS2's.
 
 Some TUI tests are skipped on Windows:
 
 - `tui.clipboard`: ncpwsafe copies to the Windows clipboard there, not
   through the `NCPWSAFE_XCLIP` stub the tests read.
-- `tui.resize`: ncpwsafe doesn't lay out its screen again when the console
-  is resized on Windows ([#33](https://github.com/iboisvert/ncpwsafe/issues/33)).
 - `tui.save_error`: Windows lets a read-only directory be written to, so
   saving doesn't fail.
 
 And some TUI tests are expected to fail on Windows (`expected_failure_if(IS_WINDOWS)`),
-because of Windows bugs: typing a non-ASCII character makes ncpwsafe exit
-([#35](https://github.com/iboisvert/ncpwsafe/issues/35), two `tui.unicode` tests), and wide characters are measured as
-one column ([#36](https://github.com/iboisvert/ncpwsafe/issues/36), `tui.edit`'s `test_notes_wrap_long_lines`).
+because of Windows bugs: wide characters are measured as one column
+([#36](https://github.com/iboisvert/ncpwsafe/issues/36), `tui.edit`'s `test_notes_wrap_long_lines`),
+and drawn with a gap after them when typed into a field (also #36,
+`tui.unicode`'s `test_type_non_ascii_c_locale`).
 
 The CLI tests that answer password prompts are skipped too, because they
 need a pseudo-terminal (see [Password prompts](#password-prompts)).

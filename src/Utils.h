@@ -31,6 +31,9 @@ constexpr int KEY_WIDE_CHAR = KEY_MAX + 1;
  *
  * If an idle timer is set (`SetKeyIdleTimer()`, see AutoSignOff.h), each key except
  * `KEY_RESIZE` restarts it, and when it expires `ReadKey()` throws `AutoSignOff`.
+ * On Windows, where ncurses' console driver never returns `KEY_RESIZE`, it checks the size
+ * of the console while waiting, and resizes the screen and returns `KEY_RESIZE` when the size
+ * changes.
  * While waiting, the window's input timeout (`wtimeout()`) is changed; it is blocking again
  * when `ReadKey()` returns.
  * @param[out] wch The character, if `KEY_WIDE_CHAR` is returned

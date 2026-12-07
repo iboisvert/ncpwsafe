@@ -724,6 +724,10 @@ int main(int argc, char *argv[])
             {
                 fprintf(stderr, "Error %d creating export file: %s\n", errno, strerror(errno));
             }
+            else if (rc == RC_ERR_WRITE_FILE)
+            {
+                fprintf(stderr, "Error %d writing export file: %s\n", errno, strerror(errno));
+            }
             else if (rc == RC_ERR_INCORRECT_PASSWORD)
             {
                 fprintf(stderr, "An error occurred reading database file %s\n", args.database_.c_str());

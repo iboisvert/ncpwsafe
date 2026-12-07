@@ -189,11 +189,9 @@ Then in ncpwsafe:
 
 - Pin the fork to a release tag in `cmake/ResolveDependencies.cmake` instead of `GIT_TAG HEAD`, so a
   change in the fork can't silently change ncpwsafe's builds.
-- Fix `Prefs`' read handler (`IniHandler` in `src/Prefs.cpp`). It asserts that every node is a key,
-  so today a comment or a section in `ncpwsafe.ini` aborts a Debug build, and a Release build stores
-  comments and section names as if they were keys (#29). Take only `INI_KEY` nodes,
-  and use the node's section (`append_to`) to tell top-level preferences from `[theme]` and
-  `[template.NAME]` keys.
+- `Prefs`' read handler (`IniHandler` in `src/Prefs.cpp`) takes only keys outside sections, and
+  skips comments and sections (#29). Reading `[theme]` and `[template.NAME]` keys means telling them apart
+  by the node's section (`append_to`).
 
 Alternatives, if extending the fork turns out to be too much work: mINI
 (https://github.com/metayeti/mINI, MIT, header-only), whose README says it "only writes changes and
@@ -375,7 +373,7 @@ status of each milestone is in §2.8.
   The overlay doesn't scroll: rows that don't fit are cut off without a sign. Any key closes it.
   `^G` replaced F1, which many terminals and window managers keep for their own help.
 - **Dialogs.** Built on `Dialog`: a title chip, dimmed labels, fields that can start a section (View
-  Account has Account, Credentials and Notes), and the focused field highlighted (black on yellow,
+  Account has Account, Credentials and Notes), and the focused field highlighted (white on blue,
   or reverse video). A hidden password shows as 8 bullets whatever its length, and `^V` shows it in
   the secret style. The notes field is 3 rows and edits multi-line text (`TextArea`); text that isn't
   edited, line breaks included, is kept as it was stored. `GeneratePasswordDlg` is still drawn by
@@ -412,12 +410,21 @@ Code draws text with `Theme::Attr(Role)` or `ScopedAttr`, never with raw attribu
 | `HEADING` | bold, cyan | bold + underline | Group headings, dialog sections |
 | `LABEL` | dim | dim | Field labels |
 | `FIELD` | underline | underline | Input fields |
-| `FIELD_FOCUS` | bold, black on yellow | reverse | The field with the cursor |
+| `FIELD_FOCUS` | bold, white on blue | reverse | The field with the cursor |
 | `SELECTION` | bold, cyan, reverse | reverse | The selected row |
 | `SECRET` | bold, green | bold | Shown passwords, the generated password, the bullets |
 | `MUTED` | dim | dim | User names in the list, counts, rules |
 | `KEY` / `KEY_DESC` | bold + reverse / normal | the same | Command bar and help keys |
 | `ERROR` / `WARNING` / `SUCCESS` | bold red / yellow / green | bold | `[read-only]` and `*` (warning), copy confirmation (success); `ERROR` is unused |
+
+`FIELD_FOCUS` was bold black on yellow, which was hard to read: many terminals draw bold black as
+dark grey, and many palettes draw yellow as dark orange or brown (#38). No role draws bold black
+text (`ThemeTest.NoBoldBlackText`).
+
+ncurses' Windows console driver draws dim as a grey background and bold as a brighter foreground,
+which turns the black text of reverse video dark grey. So on Windows (`Theme::Terminal`) no role
+is dim, and the reverse video roles (`SELECTION`, `KEY`, the monochrome `TITLE`) aren't bold:
+labels and user names are plain text there, and the selection is black on cyan (#41).
 
 Remaining theme work:
 
@@ -426,8 +433,8 @@ Remaining theme work:
 - **`[theme]` overrides** in the INI prefs, for example `heading = bold cyan` or
   `selection = black on cyan`, and a built-in `light` theme for light backgrounds, selected with
   `theme = light`. With `use_default_colors()` the current colours already work on most light
-  backgrounds, so check whether `light` is still needed before building it; yellow (focus, warning)
-  is the most likely problem.
+  backgrounds, so check whether `light` is still needed before building it; yellow (warning) is the
+  most likely problem.
 - **`--no-color`** on the command line, the same as `NO_COLOR` or `theme = mono`. Optional, since
   both of those already work.
 - Roles that were planned but aren't needed yet: `field_readonly` (read-only dialogs make the fields
@@ -1293,12 +1300,9 @@ page can see what ncpwsafe looks like before downloading it:
   `workflow_dispatch` and a dry-run input that skips creating the release.
 - Manual check for each release: download both packages, check `SHA256SUMS`, open a database, copy
   a password, and read the man page.
-- R6: run the TUI tests on Windows. They drive ncpwsafe in tmux (`tmuxdriver.TmuxApp`), which
-  Windows doesn't have, so `e2elib` skips them there and the Windows console build (the ncurses
-  Windows console driver) has no UI tests. This needs a driver that runs ncpwsafe in a console
-  and reads the screen back (for example a ConPTY pseudo-console), behind the same interface as
-  `TmuxApp`, so the tests run unchanged on both. It comes before R7, so that the package checks
-  cover both platforms.
+- R6 (done in #27): run the TUI tests on Windows. They run with MSYS2's tmux, which hosts
+  `ncpwsafe.exe` in a pseudo console (ConPTY), so the tests run unchanged on both platforms
+  (`test/README.md`). It comes before R7, so that the package checks cover both platforms.
 - R7: run the TUI tests against the packages downloaded from the draft release, so the checks
   cover the files users get and not only the build CI packaged them from. `test/e2e/e2elib.py`
   already takes the executable from `NCPWSAFE`, but the tests also need `E2E_MKDB` (the
@@ -1316,7 +1320,7 @@ page can see what ncpwsafe looks like before downloading it:
 | R3 | Statically linked Linux build (musl), tested on other distros, replacing R2's Linux package. | R2 | Done, with glibc instead of musl (§5.5) |
 | R4 | README screenshots of the accounts list and of editing an account (§5.8). | — | Done, scripted |
 | R5 | Optional: attestations, Windows code signing, distro packages (AUR, a Debian package). | R2 | |
-| R6 | TUI tests on Windows (§5.9): they need tmux, so they are skipped there today. | R2 | |
+| R6 | TUI tests on Windows (§5.9), with MSYS2's tmux. | R2 | Done (#27) |
 | R7 | Run the TUI tests on their own against a release package downloaded from GitHub, Linux and Windows (§5.9). | R6 | |
 
 ---
