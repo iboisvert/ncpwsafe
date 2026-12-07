@@ -28,7 +28,7 @@ int ExportDbCommand::Execute()
     // a template argument can't keep (-Wignored-attributes)
     struct FileCloser
     {
-        // Write errors aren't reported (docs/ISSUES.md)
+        // Write errors aren't reported (#31)
         void operator()(FILE *file) const { (void)fclose(file); }
     };
     std::unique_ptr<FILE, FileCloser> pf{f};

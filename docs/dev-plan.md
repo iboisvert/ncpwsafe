@@ -17,8 +17,8 @@ This plan covers six features, plus the project's other planned work:
 
 Each feature section describes the current state, the proposed design, and the work broken into
 milestones that can be merged on their own. [Open questions](#8-open-questions) at the end
-need a decision before or during implementation. Detailed bug write-ups are in
-[`ISSUES.md`](ISSUES.md), which has no open issues at the moment.
+need a decision before or during implementation. Known bugs are
+GitHub issues labelled `bug` (see "Plans and bugs" in [`AGENTS.md`](../AGENTS.md)).
 
 ---
 
@@ -37,7 +37,7 @@ need a decision before or during implementation. Detailed bug write-ups are in
 - **Security issue (fixed, milestone P1):** `MakePassword()` used `RandomState` (`src/RandUtils.h`),
   a `std::mt19937` with a 32-bit seed, and picked characters with `n % N`. It now draws from
   `std::random_device` through `std::uniform_int_distribution`, and `RandomState` is only used for test
-  data. See `ISSUES.md` history for details.
+  data. See the git history of `docs/ISSUES.md` (since deleted) for details.
 
 ### 1.2 Concepts
 
@@ -193,7 +193,7 @@ Then in ncpwsafe:
   change in the fork can't silently change ncpwsafe's builds.
 - Fix `Prefs`' read handler (`IniHandler` in `src/Prefs.cpp`). It asserts that every node is a key,
   so today a comment or a section in `ncpwsafe.ini` aborts a Debug build, and a Release build stores
-  comments and section names as if they were keys (`docs/ISSUES.md`). Take only `INI_KEY` nodes,
+  comments and section names as if they were keys (#29). Take only `INI_KEY` nodes,
   and use the node's section (`append_to`) to tell top-level preferences from `[theme]` and
   `[template.NAME]` keys.
 
@@ -498,6 +498,16 @@ which `HandleResize()` leaves the windows as ncurses truncated them.
 
 **U-14. Help on first run.** When there is no prefs file, show a short message pointing to `^G`.
 
+**U-15. Open the account's URL.** A key, `^O` for example, in the accounts list and in the account
+dialog, that opens the selected account's URL in the default browser: `xdg-open` on Linux,
+`ShellExecuteW()` on Windows (in `src/Win32.cpp`). Today the user has to view the account, read the
+URL and type it into a browser. The URL comes from the database, so open only `http://` and
+`https://` URLs (add `https://` to a URL with no scheme, or refuse it), so that an imported database
+can't make ncpwsafe run a program or open a local file, and don't go through a shell. Show a message
+when the account has no URL or the browser can't be started. As with `NCPWSAFE_XCLIP`, let an
+environment variable replace the opener, so that the TUI tests can check the URL it gets. The
+command bar, the help, the man page and the TUI tests need the new key.
+
 ### 2.5 Accessibility and compatibility
 
 - Never use colour as the only signal: every role in §2.3 keeps a bold, underline, reverse or symbol
@@ -546,6 +556,7 @@ which `HandleResize()` leaves the windows as ncurses truncated them.
 | U-7 / U-8 | Search and navigation polish. | U-2 | To do. Search already expands collapsed groups; U-8 adds no plain letter keys (Q7). |
 | U-3 | Detail pane. | U-2 | To do |
 | U-12 / U-13 / U-14 | Mouse, minimum-size handling, first-run help. | — | To do |
+| U-15 | Open the account's URL. | — | To do |
 
 ---
 
@@ -852,7 +863,7 @@ One page, `ncpwsafe(1)`, with these sections:
 | EXIT STATUS | 0 on success, the `ResultCode` values a user can see, and the auto sign-off code (§3). |
 | SECURITY | Passwords aren't taken on the command line, where other users can see them: they are typed at a prompt or read with `--password-file` (with `<(pass show …)` as an example). Core dumps and ptrace are blocked in Release builds. Auto sign-off. Copied passwords stay on the clipboard. |
 | EXAMPLES | Opening read-only, exporting to a file, generating ten passwords, changing the database password from files. |
-| SEE ALSO, BUGS, AUTHORS | `xclip(1)`, Password Safe; `docs/ISSUES.md` and the issue tracker. |
+| SEE ALSO, AUTHORS | `xclip(1)`, Password Safe. |
 
 Keep the preferences file in a section of `ncpwsafe(1)` rather than in its own `ncpwsafe.ini(5)`
 page, so everything is in one place. Split it out later if it grows, for example once templates and
@@ -1380,6 +1391,19 @@ page can see what ncpwsafe looks like before downloading it:
   `workflow_dispatch` and a dry-run input that skips creating the release.
 - Manual check for each release: download both packages, check `SHA256SUMS`, open a database, copy
   a password, and read the man page.
+- R6: run the TUI tests on Windows. They drive ncpwsafe in tmux (`tmuxdriver.TmuxApp`), which
+  Windows doesn't have, so `e2elib` skips them there and the Windows console build (the ncurses
+  Windows console driver) has no UI tests. This needs a driver that runs ncpwsafe in a console
+  and reads the screen back (for example a ConPTY pseudo-console), behind the same interface as
+  `TmuxApp`, so the tests run unchanged on both. It comes before R7, so that the package checks
+  cover both platforms.
+- R7: run the TUI tests against the packages downloaded from the draft release, so the checks
+  cover the files users get and not only the build CI packaged them from. `test/e2e/e2elib.py`
+  already takes the executable from `NCPWSAFE`, but the tests also need `E2E_MKDB` (the
+  `e2e-mkdb` helper, built from source) and the values `test/e2e/CMakeLists.txt` sets
+  (`NCPWSAFE_VERSION`, `NCPWSAFE_MAN_PAGE`), and are only run through CTest. Make them runnable
+  from a source checkout with a downloaded executable (a script or a CMake option that points
+  `NCPWSAFE` at it), and add the step to `docs/release-process.md` §5.
 
 ### 6.10 Milestones
 
@@ -1390,6 +1414,8 @@ page can see what ncpwsafe looks like before downloading it:
 | R3 | Statically linked Linux build (musl), tested on other distros, replacing R2's Linux package. | R2 | Done, with glibc instead of musl (§6.5) |
 | R4 | README screenshots of the accounts list and of editing an account (§6.8). | — | Done, scripted |
 | R5 | Optional: attestations, Windows code signing, distro packages (AUR, a Debian package). | R2 | |
+| R6 | TUI tests on Windows (§6.9): they need tmux, so they are skipped there today. | R2 | |
+| R7 | Run the TUI tests on their own against a release package downloaded from GitHub, Linux and Windows (§6.9). | R6 | |
 
 ---
 
@@ -1405,8 +1431,8 @@ in §7.4.
   isn't UTF-8. Still to check: a system with no UTF-8 locale installed, where
   `SetUtf8CtypeLocale()` fails, and a terminal that can't show UTF-8 such as the `TERM=linux`
   console. The ASCII fallback in §2.5 covers the rest.
-- See [`ISSUES.md`](ISSUES.md) for other bugs. It has none open: the bugs found while writing the
-  end-to-end tests were fixed in #11.
+- Other known bugs are GitHub issues labelled `bug` (see "Plans and bugs" in [`AGENTS.md`](../AGENTS.md)). The bugs found
+  while writing the end-to-end tests were fixed in #11.
 
 ### 7.2 Features
 

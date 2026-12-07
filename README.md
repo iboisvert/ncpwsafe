@@ -24,18 +24,36 @@ nothing else. Each package includes the man page and `THIRD-PARTY-LICENSES`.
 
 ## Get Started
 
-To build:
-```
-$ cmake -DCMAKE_BUILD_TYPE:STRING=Debug -B build
-$ cmake --build build
-$ ./build/bin/ncpwsafe
-```
-
 When `clang-tidy` is installed, the build runs it on ncpwsafe's own source
 files with the checks in `.clang-tidy`, and prints its findings as warnings.
 The existing code has findings that haven't been fixed. clang-tidy makes a
 full build several times slower; configure with `-DNCPWSAFE_CLANG_TIDY=OFF`
 to build without it.
+
+### Linux
+
+ncpwsafe builds with GCC or Clang. Its dependencies are found with
+`pkg-config`, except libpwsafe and libconfini, which CMake downloads from
+GitHub when it configures, so the first configure needs network access.
+
+Requirements:
+- CMake, make, pkg-config, git and GCC or Clang
+- The development packages of ncurses (the wide-character libraries
+  ncursesw, formw, menuw and panelw), ICU and OpenSSL
+- GoogleTest, to build the tests (configure with `-DBUILD_TESTING=OFF` to
+  build without them)
+
+Then:
+```
+$ cmake --preset x64-linux-gcc-debug
+$ cmake --build --preset x64-linux-gcc-debug
+$ ./build/bin/ncpwsafe
+```
+The `x64-linux-clang-*` presets build with Clang, and the `*-release` presets
+make a release build. Every preset builds in `build/`, so add `--fresh` when
+switching from one to another. The `x64-linux-gcc-static-release` preset
+links ncurses, ICU, OpenSSL and the C++ runtime statically, so the executable
+needs only glibc; it is the build that the release packages use.
 
 ### Windows
 
@@ -65,53 +83,6 @@ takes a while. glog is only installed when configuring with `-DUSE_GLOG=ON`.
 The executable is statically linked against its dependencies (and, in the
 release build, the C runtime), so `ncpwsafe.exe` can be copied and run on its
 own.
-On Windows the configuration file is `%APPDATA%\ncpwsafe\ncpwsafe.ini`,
-and the default database is in `%USERPROFILE%`.
-
-## Documentation
-
-The `ncpwsafe(1)` man page describes the user interface and its keys, the
-command line and the preferences file. After building, read it with
-```
-$ man -l build/man/ncpwsafe.1
-```
-`cmake --install build` installs it with the executable.
-
-## Releasing
-
-A release is made from a version tag. Set the version in `project()` in the
-top-level `CMakeLists.txt`, commit, then push a tag `v` followed by that
-version (e.g. `v0.9.0`). `.github/workflows/release.yml` checks that the tag
-matches the version, builds, tests and packages ncpwsafe for Linux (the
-`x64-linux-gcc-static-release` preset, every dependency except glibc linked
-statically) and Windows, and creates a draft release with the packages and
-`SHA256SUMS`. Write the release notes in the draft, then publish it.
-
-To try the workflow without releasing, run it from the Actions tab
-(`workflow_dispatch`): with `dry-run`, the default, the packages are kept as
-the run's artifacts and no release is created.
-
-## Colours
-
-ncpwsafe uses colour when the terminal supports it. Set the `NO_COLOR`
-environment variable (see https://no-color.org), or `theme = mono` in the
-configuration file (`~/.config/ncpwsafe/ncpwsafe.ini`, or
-`%APPDATA%\ncpwsafe\ncpwsafe.ini` on Windows), to draw with
-bold, underline, dim and reverse video only.
-
-## Auto sign-off
-
-So that an account database isn't left open on an unattended computer,
-ncpwsafe quits after 5 minutes without a key press, **discarding any unsaved
-changes**. It clears the screen and exits with status 124. Time while the
-computer is asleep counts, so a laptop opened again later has signed off.
-
-Change the period with `auto-sign-off` in the configuration file: a number
-with an optional unit `s`, `m` or `h` (a number without a unit is minutes),
-or `0` to turn auto sign-off off:
-```
-auto-sign-off = 15m
-```
 
 ## Testing
 
@@ -131,9 +102,6 @@ end-to-end tests are skipped: they drive the UI through `tmux`, which isn't
 available there. This is a gap in testing: nothing automatically tests the
 ncurses UI on Windows (the Windows console driver, keyboard input, the
 clipboard, resizing), so check UI changes on Windows by hand.
-
-## Known issues
-Known bugs are tracked in [docs/ISSUES.md](docs/ISSUES.md).
 
 # Attribution
 This project contains code from StackOverflow users @Ammo Goettsch and @eerpini,

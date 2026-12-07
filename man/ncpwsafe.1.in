@@ -583,8 +583,3 @@ Password Safe:
 .Lk https://www.pwsafe.org/
 .Sh AUTHORS
 .An Ian Boisvert
-.Sh BUGS
-Known bugs are listed in
-.Pa docs/ISSUES.md
-in the source, at
-.Lk https://github.com/iboisvert/ncpwsafe .

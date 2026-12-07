@@ -1,7 +1,7 @@
 # Review guidelines
 
 How to review a change to ncpwsafe, by a person or an agent, before it is pushed
-(see "Code review" in `AGENTS.md`) and on a pull request. Review the diff against
+(see "Making a change" in `AGENTS.md`) and on a pull request. Review the diff against
 `main`, and run only the rules whose trigger the diff matches.
 
 If the diff changes this file, review the change with the version on `main`
@@ -16,8 +16,7 @@ Report each finding as one of:
   them, or say in the pull request why not.
 - **Nit**: a minor problem or a project-convention slip that doesn't change behaviour.
 - **Pre-existing**: a problem in lines the change didn't touch. Don't block on it. If it is
-  worth keeping, record it in `docs/ISSUES.md`, numbered and with its severity, in a commit
-  of its own.
+  worth keeping, record it as a bug (see "Plans and bugs" in `AGENTS.md`).
 
 Give each finding the file and line, what goes wrong, and when (the input or state that
 triggers it). Don't report what a check already enforces: compiler warnings, the unit and
@@ -35,9 +34,9 @@ preference documented, and the page lint-free), and the sanitizers in a
   A bug fix comes with a test that reproduces the bug. Flag tests that were weakened,
   deleted or skipped, assertions made looser, and sleeps added to TUI tests (they wait for
   the screen instead).
-- **Known bugs.** A fix removes the bug's `@unittest.expectedFailure` and its entry in
-  `docs/ISSUES.md` in the same change. A new `expectedFailure` has a comment and an
-  `ISSUES.md` entry.
+- **Known bugs.** A fix removes the bug's `@unittest.expectedFailure` in the same change, and
+  closes its GitHub issue (`Fixes #N` in the pull request). A new `expectedFailure` has a
+  comment and a GitHub issue.
 - **Docs in the same change.** A new or changed option, key, screen, message, preference,
   environment variable or exit status updates `ncpwsafe.1.in` and `--help` (`cli.man_page`
   only checks that they're listed, not that they're still right). A changed test layout or
@@ -130,7 +129,7 @@ Trigger: casts to enums, integer arithmetic on sizes and counts, raw buffers.
 Trigger: `Prefs`, `IniHandler()`, a new preference key.
 
 - Reading the file copes with every kind of INI node, not just keys: comments, blank lines
-  and sections (`docs/ISSUES.md` #1).
+  and sections.
 - A new key has a default that matches the man page, and an invalid value falls back to it
   rather than failing.
 
@@ -164,7 +163,7 @@ person to decide.
 ## Keeping this file useful
 
 - Each rule has a trigger that a diff shows, a check, and the bug behind it (a pull request
-  or `docs/ISSUES.md` number). A rule without a trigger can't be applied selectively.
+  or issue number). A rule without a trigger can't be applied selectively.
 - When a bug gets past review, and a diff would have shown it, and it has happened before,
   add a rule for it.
 - When a rule can be checked mechanically, make it a test or a compiler option and delete

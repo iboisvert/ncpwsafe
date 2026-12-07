@@ -40,15 +40,14 @@ Some TUI tests are skipped on Windows:
 - `tui.clipboard`: ncpwsafe copies to the Windows clipboard there, not
   through the `NCPWSAFE_XCLIP` stub the tests read.
 - `tui.resize`: ncpwsafe doesn't lay out its screen again when the console
-  is resized on Windows ([ISSUES.md](../docs/ISSUES.md)).
+  is resized on Windows ([#33](https://github.com/iboisvert/ncpwsafe/issues/33)).
 - `tui.save_error`: Windows lets a read-only directory be written to, so
   saving doesn't fail.
 
 And some TUI tests are expected to fail on Windows (`expected_failure_if(IS_WINDOWS)`),
-because of Windows bugs recorded in [ISSUES.md](../docs/ISSUES.md): typing a
-non-ASCII character makes ncpwsafe exit (two `tui.unicode` tests), and wide
-characters are measured as one column (`tui.edit`'s
-`test_notes_wrap_long_lines`).
+because of Windows bugs: typing a non-ASCII character makes ncpwsafe exit
+([#35](https://github.com/iboisvert/ncpwsafe/issues/35), two `tui.unicode` tests), and wide characters are measured as
+one column ([#36](https://github.com/iboisvert/ncpwsafe/issues/36), `tui.edit`'s `test_notes_wrap_long_lines`).
 
 The CLI tests that answer password prompts are skipped too, because they
 need a pseudo-terminal (see [Password prompts](#password-prompts)).
@@ -303,14 +302,13 @@ what ends up saved, read-only mode, the clipboard, resize. Cover the main
 path and the failures that matter, and leave the exhaustive edge cases to
 unit tests. TUI tests are the slowest and the most sensitive to wording
 and layout changes. They catch wiring bugs that unit tests miss, such as
-a stale reference between the accounts list and the records (see
-`docs/ISSUES.md`).
+a stale reference between the accounts list and the records.
 
 **Fixing a bug**: add a test that reproduces it at the lowest level that
 can, and an end-to-end test as well if the bug was only visible through
 the CLI or the UI. To record a bug before it is fixed, add the test with
-`@unittest.expectedFailure` (see [Known bugs](#known-bugs)) and an entry
-in `docs/ISSUES.md`.
+`@unittest.expectedFailure` (see [Known bugs](#known-bugs)) and a GitHub
+issue (see "Plans and bugs" in `AGENTS.md`).
 
 **Changing behaviour**: update the tests that cover it in the same change.
 UI changes (keys, messages, dialog titles and fields, command bar entries)

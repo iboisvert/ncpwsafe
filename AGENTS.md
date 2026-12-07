@@ -61,14 +61,22 @@ ctest --preset=x64-linux-gcc-debug -L cli     # end-to-end CLI tests (-L tui: UI
   - `run_ncpwsafe()` runs ncpwsafe without a terminal, so a password prompt fails instead of waiting; `start_on_terminal()` runs it on a pseudo-terminal (`e2elib.TerminalApp`) to answer prompts (`answer(prompt, text)`), and those tests are skipped on Windows (`e2elib.HAS_PTY`).
   - The clipboard is a stub that `NCPWSAFE_XCLIP` points to. xclip runs with only `DISPLAY`/`XAUTHORITY` in its environment, so the stub has its output path written into it.
   - A script that can't run (no tmux, Release build for `--test-db`) exits 77, which CTest reports as skipped.
-  - Tests of known bugs are `@unittest.expectedFailure`, with a comment describing the bug. Remove the decorator in the same change that fixes the bug.
+  - Tests of known bugs are `@unittest.expectedFailure`, with a comment describing the bug and giving its issue number (`#N`). Remove the decorator in the same change that fixes the bug.
   - UI changes (key bindings, messages, dialog titles or fields) usually need matching changes to the TUI tests.
 - `src/en_CA.dat` and `src/ru.dat` are word lists written as C string literals and `#include`d directly into `GenerateTestDbCommand.cpp`. `--test-db` uses them to generate test databases (`--test-db-lang=en-CA|ru`).
 
-`docs/dev-plan.md` tracks planned features and the to-do backlog (§3), and `docs/ISSUES.md` has detailed write-ups of known bugs.
+## Plans and bugs
 
-## Code review
+- `docs/dev-plan.md` tracks planned features, enhancements and the to-do backlog (§3). An enhancement goes there, not into an issue.
+- Known bugs are GitHub issues labelled `bug` and one severity label:
+  - **`severity: critical`**: a bug that loses or corrupts account data, or exposes secrets.
+  - **`severity: important`**: a bug that breaks the build, the tests or a security guarantee, or that gets in the way of normal use.
+  - **`severity: minor`**: a smaller defect, a portability difference or a project-convention violation.
+- Record a bug with `gh issue create --label bug --label "severity: ..."`, and refer to it as `#N` in code comments, test comments and skip reasons. The pull request that fixes it closes it (`Fixes #N`).
 
-- Review every change before pushing it: build, run `ctest`, then review the diff against `main` with the rules in `REVIEW.md` (in Claude Code, `/code-review`). Don't push while an Important finding is open: fix it, or, if it shouldn't be fixed in this change, say why in the pull request. Record Pre-existing findings worth keeping in `docs/ISSUES.md`.
+## Making a change
+
+- Create git worktrees under `.worktrees/` at the repo root (`git worktree add .worktrees/<branch> -b <branch>`), not elsewhere; the directory is in `.gitignore`. Each worktree builds into its own `build/`, which keeps it a direct child of the worktree's root as the tests expect.
+- Review every change before pushing it: build, run `ctest`, then review the diff against `main` with the rules in `REVIEW.md` (in Claude Code, `/code-review`). Don't push while an Important finding is open: fix it, or, if it shouldn't be fixed in this change, say why in the pull request. Record Pre-existing findings worth keeping as bugs (see "Plans and bugs").
 - Review again after pushing fixes for review comments, before pushing the next round.
 - A change to `REVIEW.md` is reviewed with the version on `main`, so a change can't relax the rules it is judged by.

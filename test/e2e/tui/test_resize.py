@@ -14,9 +14,9 @@ DIALOG_SIZES = [(80, 24), (120, 40), (76, 22), (100, 30)]
 
 
 # On Windows, ncpwsafe doesn't lay out its screen again when the console is resized
-# (docs/ISSUES.md). Skipped rather than expected to fail: each check would wait
+# (#33). Skipped rather than expected to fail: each check would wait
 # for its timeout, and the whole file would run past CTest's.
-@unittest.skipIf(e2elib.IS_WINDOWS, "resizing doesn't work on Windows, see docs/ISSUES.md")
+@unittest.skipIf(e2elib.IS_WINDOWS, "resizing doesn't work on Windows, see issue #33")
 class ResizeTest(e2elib.TuiTestCase):
 
     def assertFrame(self, app):

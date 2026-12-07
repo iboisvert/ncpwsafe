@@ -1,6 +1,9 @@
 .vscode
 !.vscode/launch.json
 
+# Git worktrees
+.worktrees/
+
 # CMake build artifacts
 .cache/
 build/

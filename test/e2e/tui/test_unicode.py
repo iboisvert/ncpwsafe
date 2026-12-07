@@ -85,7 +85,7 @@ class UnicodeTest(e2elib.TuiTestCase):
         expected.append(("Банк", "Сберегательный счёт", "алиса2", "пароль-1", "Заметка"))
         self.assertDbContains(db, pw, expected)
 
-    # On Windows, typing a non-ASCII character makes ncpwsafe exit (docs/ISSUES.md)
+    # On Windows, typing a non-ASCII character makes ncpwsafe exit (#35)
     @e2elib.expected_failure_if(e2elib.IS_WINDOWS)
     def test_search_and_delete_prompt(self):
         # Search is case insensitive for non-ASCII text too
@@ -110,7 +110,7 @@ class UnicodeTest(e2elib.TuiTestCase):
         app.send("Down")
         app.wait_highlighted("Router")
 
-    # On Windows, typing a non-ASCII character makes ncpwsafe exit (docs/ISSUES.md)
+    # On Windows, typing a non-ASCII character makes ncpwsafe exit (#35)
     @e2elib.expected_failure_if(e2elib.IS_WINDOWS)
     def test_type_non_ascii_c_locale(self):
         # Keys used to be read and given to the form a byte at a time, so a
