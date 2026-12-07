@@ -126,6 +126,9 @@ class E2ETestCase(unittest.TestCase):
         self.env["HOME"] = str(self.home)
         # Never reach a real clipboard
         self.env.pop("NCPWSAFE_XCLIP", None)
+        # Draw in colour whatever the user's environment says: the monochrome theme draws
+        # the title bar in reverse video, which highlighted() would take for the selection
+        self.env.pop("NO_COLOR", None)
         if IS_WINDOWS:
             # ncpwsafe keeps its preferences under %APPDATA% on Windows
             appdata = self.home / "AppData" / "Roaming"
