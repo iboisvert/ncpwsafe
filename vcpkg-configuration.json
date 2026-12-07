@@ -5,9 +5,9 @@
     "repository": "https://github.com/microsoft/vcpkg"
   },
   "overlay-ports": [
-    "ports"
+    "vcpkg/ports"
   ],
   "overlay-triplets": [
-    "triplets"
+    "vcpkg/triplets"
   ]
 }

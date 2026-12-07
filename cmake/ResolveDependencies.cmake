@@ -109,7 +109,7 @@ macro(resolve_msvc_dependencies)
     endif()
 
     # ncurses, wide character build with the Windows console driver,
-    # from the overlay port in ports/ncurses
+    # from the overlay port in vcpkg/ports/ncurses
     find_path(NCURSES_INCLUDE_DIR NAMES ncursesw/ncurses.h REQUIRED)
     set(NCURSES_INCLUDE_DIRS "${NCURSES_INCLUDE_DIR}/ncursesw")
     set(NCURSES_LINK_LIBRARIES)
