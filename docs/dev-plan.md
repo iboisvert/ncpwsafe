@@ -373,7 +373,7 @@ status of each milestone is in §2.8.
   The overlay doesn't scroll: rows that don't fit are cut off without a sign. Any key closes it.
   `^G` replaced F1, which many terminals and window managers keep for their own help.
 - **Dialogs.** Built on `Dialog`: a title chip, dimmed labels, fields that can start a section (View
-  Account has Account, Credentials and Notes), and the focused field highlighted (black on yellow,
+  Account has Account, Credentials and Notes), and the focused field highlighted (white on blue,
   or reverse video). A hidden password shows as 8 bullets whatever its length, and `^V` shows it in
   the secret style. The notes field is 3 rows and edits multi-line text (`TextArea`); text that isn't
   edited, line breaks included, is kept as it was stored. `GeneratePasswordDlg` is still drawn by
@@ -410,12 +410,16 @@ Code draws text with `Theme::Attr(Role)` or `ScopedAttr`, never with raw attribu
 | `HEADING` | bold, cyan | bold + underline | Group headings, dialog sections |
 | `LABEL` | dim | dim | Field labels |
 | `FIELD` | underline | underline | Input fields |
-| `FIELD_FOCUS` | bold, black on yellow | reverse | The field with the cursor |
+| `FIELD_FOCUS` | bold, white on blue | reverse | The field with the cursor |
 | `SELECTION` | bold, cyan, reverse | reverse | The selected row |
 | `SECRET` | bold, green | bold | Shown passwords, the generated password, the bullets |
 | `MUTED` | dim | dim | User names in the list, counts, rules |
 | `KEY` / `KEY_DESC` | bold + reverse / normal | the same | Command bar and help keys |
 | `ERROR` / `WARNING` / `SUCCESS` | bold red / yellow / green | bold | `[read-only]` and `*` (warning), copy confirmation (success); `ERROR` is unused |
+
+`FIELD_FOCUS` was bold black on yellow, which was hard to read: many terminals draw bold black as
+dark grey, and many palettes draw yellow as dark orange or brown (#38). No role draws bold black
+text (`ThemeTest.NoBoldBlackText`).
 
 Remaining theme work:
 
@@ -424,8 +428,8 @@ Remaining theme work:
 - **`[theme]` overrides** in the INI prefs, for example `heading = bold cyan` or
   `selection = black on cyan`, and a built-in `light` theme for light backgrounds, selected with
   `theme = light`. With `use_default_colors()` the current colours already work on most light
-  backgrounds, so check whether `light` is still needed before building it; yellow (focus, warning)
-  is the most likely problem.
+  backgrounds, so check whether `light` is still needed before building it; yellow (warning) is the
+  most likely problem.
 - **`--no-color`** on the command line, the same as `NO_COLOR` or `theme = mono`. Optional, since
   both of those already work.
 - Roles that were planned but aren't needed yet: `field_readonly` (read-only dialogs make the fields

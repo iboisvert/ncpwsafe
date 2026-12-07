@@ -55,6 +55,32 @@ TEST(ThemeTest, SelectionIsReverseVideo)
     EXPECT_NE(0u, Theme::AttrFor(Role::SELECTION, Mode::COLOUR) & A_REVERSE);
 }
 
+// Many terminals draw bold black as dark grey, which could hardly be read: the focused field
+// was bold black on yellow (#38)
+TEST(ThemeTest, NoBoldBlackText)
+{
+    for (Role role : ALL_ROLES)
+    {
+        const attr_t attrs = Theme::AttrFor(role, Mode::COLOUR);
+        // In reverse video the text has the background's colour, often the terminal's own
+        if ((attrs & A_BOLD) == 0 || (attrs & A_REVERSE) != 0 || PAIR_NUMBER(attrs) == 0)
+            continue;
+        short fg = 0, bg = 0;
+        Theme::PairColours(static_cast<short>(PAIR_NUMBER(attrs)), fg, bg);
+        EXPECT_NE(COLOR_BLACK, fg) << static_cast<int>(role);
+    }
+}
+
+// Many palettes draw yellow as dark orange or brown, which made the focused field hard to read (#38)
+TEST(ThemeTest, FocusedFieldIsNotOnYellow)
+{
+    const attr_t attrs = Theme::AttrFor(Role::FIELD_FOCUS, Mode::COLOUR);
+    short fg = 0, bg = 0;
+    Theme::PairColours(static_cast<short>(PAIR_NUMBER(attrs)), fg, bg);
+    EXPECT_NE(COLOR_YELLOW, bg);
+    EXPECT_NE(-1, bg);  // Its own background, to stand out from the other fields
+}
+
 TEST(ThemeTest, SymbolsHaveAsciiForms)
 {
     for (Symbol symbol : {Symbol::EXPANDED, Symbol::COLLAPSED, Symbol::ELLIPSIS, Symbol::CHECK, Symbol::SEPARATOR, Symbol::BULLET})

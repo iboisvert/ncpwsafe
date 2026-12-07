@@ -95,6 +95,12 @@ public:
     static const char *SymbolFor(Symbol symbol, bool unicode);
 
     /**
+     * The colours of the colour pair `pair` (`PAIR_NUMBER()` of a role's attributes):
+     * one of the 8 basic colours each, or -1 for the terminal's own
+     */
+    static void PairColours(short pair, short &fg, short &bg);
+
+    /**
      * Select the mode and, for colour, initialize the colour pairs.
      * Call after `initscr()`.
      */
