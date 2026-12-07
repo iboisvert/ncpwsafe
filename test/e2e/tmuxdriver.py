@@ -148,6 +148,9 @@ class TmuxApp:
             # Pass ncpwsafe's arguments as they are, MSYS2 would otherwise
             # rewrite those that look like POSIX paths
             self.env["MSYS2_ARG_CONV_EXCL"] = "*"
+            # and don't expand wildcards and braces in tmux's arguments: a format such as
+            # "#{cursor_flag}" would reach tmux as "#cursor_flag"
+            self.env["MSYS"] = (self.env.get("MSYS", "") + " noglob").strip()
         # Treat the backgrounds that stand for reverse video as reverse video, see highlighted()
         self.colour_reverse = colour_reverse
         self.cwd = str(cwd)
@@ -304,6 +307,13 @@ class TmuxApp:
 
     def wait_highlighted(self, text, timeout=DEFAULT_TIMEOUT):
         self.wait_until(lambda: text in self.highlighted(), f"{text!r} to be highlighted", timeout)
+
+    def cursor_visible(self):
+        """Whether the program shows the cursor (tmux's cursor flag, set by curs_set())."""
+        return self.tmux("display-message", "-p", "-t", "main", "#{cursor_flag}").stdout.strip() == "1"
+
+    def wait_cursor_visible(self, timeout=DEFAULT_TIMEOUT):
+        self.wait_until(self.cursor_visible, "the cursor to be shown", timeout)
 
     def pid(self):
         """The process id of the program, or None if it isn't running.

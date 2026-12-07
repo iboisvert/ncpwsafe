@@ -33,6 +33,8 @@ runtime runs the native `ncpwsafe.exe` in a pseudo console (ConPTY), the
 same way Windows Terminal does, and tmux reads the screen that it draws.
 Keep MSYS2's pseudo console support on (it is, unless `MSYS` contains
 `disable_pcon`): without it, ncpwsafe has no console and exits at once.
+`tmuxdriver` adds `noglob` to `MSYS`, so that the MSYS2 runtime passes
+tmux's arguments as they are rather than expanding `*` and braces in them.
 Cygwin's tmux works too, but CI uses MSYS2's.
 
 Some TUI tests are skipped on Windows:
