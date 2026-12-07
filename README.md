@@ -97,11 +97,12 @@ The end-to-end tests need Python 3, and the UI tests also need `tmux`
 (they are skipped without it). See [test/README.md](test/README.md) for
 requirements, running a subset of the tests, and how the tests work.
 
-On Windows the unit tests and the CLI end-to-end tests run, but the UI
-end-to-end tests are skipped: they drive the UI through `tmux`, which isn't
-available there. This is a gap in testing: nothing automatically tests the
-ncurses UI on Windows (the Windows console driver, keyboard input, the
-clipboard, resizing), so check UI changes on Windows by hand.
+All the tests run on Windows too. There the UI tests need MSYS2's `tmux`,
+which runs ncpwsafe in a pseudo console, as Windows Terminal does. A few of
+them are skipped or expected to fail on Windows (see
+[test/README.md](test/README.md)), and none of them shows how the classic
+console window (conhost) or a real terminal draws the screen, so check UI
+changes on Windows by hand too.
 
 # Attribution
 This project contains code from StackOverflow users @Ammo Goettsch and @eerpini,

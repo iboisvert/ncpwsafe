@@ -1300,12 +1300,9 @@ page can see what ncpwsafe looks like before downloading it:
   `workflow_dispatch` and a dry-run input that skips creating the release.
 - Manual check for each release: download both packages, check `SHA256SUMS`, open a database, copy
   a password, and read the man page.
-- R6: run the TUI tests on Windows. They drive ncpwsafe in tmux (`tmuxdriver.TmuxApp`), which
-  Windows doesn't have, so `e2elib` skips them there and the Windows console build (the ncurses
-  Windows console driver) has no UI tests. This needs a driver that runs ncpwsafe in a console
-  and reads the screen back (for example a ConPTY pseudo-console), behind the same interface as
-  `TmuxApp`, so the tests run unchanged on both. It comes before R7, so that the package checks
-  cover both platforms.
+- R6 (done in #27): run the TUI tests on Windows. They run with MSYS2's tmux, which hosts
+  `ncpwsafe.exe` in a pseudo console (ConPTY), so the tests run unchanged on both platforms
+  (`test/README.md`). It comes before R7, so that the package checks cover both platforms.
 - R7: run the TUI tests against the packages downloaded from the draft release, so the checks
   cover the files users get and not only the build CI packaged them from. `test/e2e/e2elib.py`
   already takes the executable from `NCPWSAFE`, but the tests also need `E2E_MKDB` (the
@@ -1323,7 +1320,7 @@ page can see what ncpwsafe looks like before downloading it:
 | R3 | Statically linked Linux build (musl), tested on other distros, replacing R2's Linux package. | R2 | Done, with glibc instead of musl (§5.5) |
 | R4 | README screenshots of the accounts list and of editing an account (§5.8). | — | Done, scripted |
 | R5 | Optional: attestations, Windows code signing, distro packages (AUR, a Debian package). | R2 | |
-| R6 | TUI tests on Windows (§5.9): they need tmux, so they are skipped there today. | R2 | |
+| R6 | TUI tests on Windows (§5.9), with MSYS2's tmux. | R2 | Done (#27) |
 | R7 | Run the TUI tests on their own against a release package downloaded from GitHub, Linux and Windows (§5.9). | R6 | |
 
 ---
