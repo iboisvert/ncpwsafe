@@ -421,6 +421,11 @@ Code draws text with `Theme::Attr(Role)` or `ScopedAttr`, never with raw attribu
 dark grey, and many palettes draw yellow as dark orange or brown (#38). No role draws bold black
 text (`ThemeTest.NoBoldBlackText`).
 
+ncurses' Windows console driver draws dim as a grey background and bold as a brighter foreground,
+which turns the black text of reverse video dark grey. So on Windows (`Theme::Terminal`) no role
+is dim, and the reverse video roles (`SELECTION`, `KEY`, the monochrome `TITLE`) aren't bold:
+labels and user names are plain text there, and the selection is black on cyan (#41).
+
 Remaining theme work:
 
 - **Message boxes and the search bar** don't use roles yet (U-11). `ERROR` is meant for error

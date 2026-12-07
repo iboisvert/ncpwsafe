@@ -64,7 +64,8 @@ enum class Symbol
  * Without colour (no colour support, `NO_COLOR` set, or the `theme = mono` preference)
  * roles use only bold, underline, dim and reverse.
  *
- * Every role keeps a non-colour cue, so that colour is never the only signal.
+ * Every role keeps a non-colour cue, so that colour is never the only signal, except
+ * where the Windows console driver can't draw it (see `Terminal::WINDOWS_CONSOLE`).
  * The selection is always drawn in reverse video.
  */
 class Theme
@@ -75,6 +76,26 @@ public:
         MONO,
         COLOUR,
     };
+
+    /** How the terminal draws the attributes */
+    enum class Terminal
+    {
+        /** A terminal described by terminfo: dim text is fainter, bold text bolder or brighter */
+        TERMINFO,
+        /**
+         * ncurses' Windows console driver (an MSVC build). It draws dim by lighting up the
+         * background, which puts a grey bar behind the text, and bold by lighting up the
+         * foreground, which turns the black text of reverse video dark grey. So roles
+         * don't use dim there, nor bold with reverse video.
+         */
+        WINDOWS_CONSOLE,
+    };
+
+#ifdef _WIN32
+    static constexpr Terminal NATIVE_TERMINAL = Terminal::WINDOWS_CONSOLE;
+#else
+    static constexpr Terminal NATIVE_TERMINAL = Terminal::TERMINFO;
+#endif
 
     /** Preference value of `Prefs::THEME` that turns colour off */
     static constexpr const char *THEME_MONO = "mono";
@@ -88,8 +109,11 @@ public:
      */
     static Mode SelectMode(bool has_colors, const char *no_color, const std::string &theme_pref);
 
-    /** The attributes for `role` in `mode`, for a terminal with or without default colours */
-    static attr_t AttrFor(Role role, Mode mode);
+    /**
+     * The attributes for `role` in `mode`, for a terminal with or without default colours,
+     * as `terminal` can draw them
+     */
+    static attr_t AttrFor(Role role, Mode mode, Terminal terminal = NATIVE_TERMINAL);
 
     /** The Unicode or the ASCII form of a symbol */
     static const char *SymbolFor(Symbol symbol, bool unicode);
@@ -123,6 +147,9 @@ public:
     }
 
 private:
+    /** The attributes for `role` in `mode`, before they are fitted to the terminal */
+    static attr_t BaseAttrFor(Role role, Mode mode);
+
     Mode mode_ = Mode::MONO;
     bool unicode_ = false;
 };

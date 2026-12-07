@@ -24,7 +24,23 @@ Theme::Mode Theme::SelectMode(bool has_colors, const char *no_color, const std::
     return Mode::COLOUR;
 }
 
-attr_t Theme::AttrFor(Role role, Mode mode)
+attr_t Theme::AttrFor(Role role, Mode mode, Terminal terminal)
+{
+    attr_t attrs = BaseAttrFor(role, mode);
+    if (terminal == Terminal::WINDOWS_CONSOLE)
+    {
+        // Dim would draw a grey bar behind the text, and bold would turn the black text
+        // of reverse video dark grey, which can hardly be read on the selection's cyan
+        attrs &= ~A_DIM;
+        if ((attrs & A_REVERSE) != 0)
+        {
+            attrs &= ~A_BOLD;
+        }
+    }
+    return attrs;
+}
+
+attr_t Theme::BaseAttrFor(Role role, Mode mode)
 {
     const bool colour = mode == Mode::COLOUR;
     switch (role)
