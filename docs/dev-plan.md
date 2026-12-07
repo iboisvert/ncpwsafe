@@ -1,22 +1,20 @@
 # ncpwsafe development plan
 
-This plan covers six features, plus the project's other planned work:
+This plan covers five features, plus the project's other planned work:
 
 1. [Password templates](#1-password-templates): named, reusable password generation settings.
 2. [UI brush-up](#2-ui-brush-up): visual grouping, highlighting, and navigation improvements.
 3. [Auto sign-off](#3-auto-sign-off): quit after a period without input, to protect a database
    left open on an unattended computer.
-4. [Man page](#4-man-page): an `ncpwsafe(1)` manual page for the user interface, its keys, the
-   command line, and the preferences file.
-5. [New database format](#5-new-database-format): an encrypted SQLite-based format, in a new
+4. [New database format](#4-new-database-format): an encrypted SQLite-based format, in a new
    library, replacing Password Safe V2 as the data store, with import from V1/V2 files.
-6. [Product releases](#6-product-releases): versioned Linux and Windows executables, with the man
+5. [Product releases](#5-product-releases): versioned Linux and Windows executables, with the man
    page, published to GitHub releases from version tags.
-7. [Other work](#7-other-work): known bugs, features, and backlog items that aren't part of the
+6. [Other work](#6-other-work): known bugs, features, and backlog items that aren't part of the
    features above. This replaces the old `TODO.md`.
 
 Each feature section describes the current state, the proposed design, and the work broken into
-milestones that can be merged on their own. [Open questions](#8-open-questions) at the end
+milestones that can be merged on their own. [Open questions](#7-open-questions) at the end
 need a decision before or during implementation. Known bugs are
 GitHub issues labelled `bug` (see "Plans and bugs" in [`AGENTS.md`](../AGENTS.md)).
 
@@ -104,7 +102,7 @@ Settings marked **(requested)** come from the feature request. The rest are sugg
 
 | Setting | Type | Notes |
 |---|---|---|
-| `max_age_days` | int | Marks accounts linked to this template as stale after N days. Shown in the account list (see U-4), using the new format's `password_modified_at` (§5.5). Accounts imported from V1/V2 have no such time until their password next changes. |
+| `max_age_days` | int | Marks accounts linked to this template as stale after N days. Shown in the account list (see U-4), using the new format's `password_modified_at` (§4.5). Accounts imported from V1/V2 have no such time until their password next changes. |
 | `clipboard_clear_seconds` | int | Override how long until the clipboard is cleared, for high-value accounts. Depends on adding a clipboard timeout feature. |
 
 #### Built-in templates
@@ -240,7 +238,7 @@ max_length = 40
 #### Links from accounts
 
 An account refers to its template by name, in the `template` column of the new database format
-(§5.5). The column is empty for accounts that use the default.
+(§4.5). The column is empty for accounts that use the default.
 
 - A name rather than a UUID, because the user writes the names, can read them in the TUI and in an
   export, and the same name can mean a template on each of their computers (or in the system file). A UUID would survive a rename, but would have to be written into the file by hand.
@@ -248,7 +246,7 @@ An account refers to its template by name, in the `template` column of the new d
   defined uses the default, and the account details show "work-sso (not found, using the default)",
   so the problem can be seen and fixed by renaming back or linking the account again.
 - Accounts in V1/V2 files have no `template` field; they use the default template until they are
-  imported (§5.8).
+  imported (§4.8).
 - Generated passwords are never stored anywhere but in the account itself.
 
 ### 1.5 Word lists
@@ -458,7 +456,7 @@ linked to a template that has `max_age_days` set (§1.3).
 **U-6. Help: what's left.**
 - Scroll the help overlay when its rows don't fit, or at least show that some are cut off.
 - List the navigation and field-movement keys too, by registering them as actions that the command
-  bar leaves out (a flag on `Action`), so the help and the man page (§4) can list every key.
+  bar leaves out (a flag on `Action`), so the help and the man page can list every key.
 
 **U-7. Better search.**
 - Filter as you type: show only matching accounts (and their headings) instead of moving to the next
@@ -682,8 +680,8 @@ opened. The recovery file records which fields of which accounts were changed, s
 only those fields into the database. A sign-off still never writes the database itself, so a change
 the user didn't save never reaches it without the user's say-so.
 
-This needs the new format (§5): the recovery file is a `.ncpwsafe` file, and the format stores the
-change state of every field (§5.5). It works the same whatever the database's own format, so a V2
+This needs the new format (§4): the recovery file is a `.ncpwsafe` file, and the format stores the
+change state of every field (§4.5). It works the same whatever the database's own format, so a V2
 database gets a `.ncpwsafe` recovery file too.
 
 #### Change tracking
@@ -707,7 +705,7 @@ worth keeping a second copy of every secret in memory. `ClearDirty()` (on save) 
   - each added or changed account, as a whole row, so that it can be put back if it has been deleted
     from the database since;
   - its changes: for each account, whether it was added, changed or deleted, and for a changed account
-    the fields that were changed (the `changes` table, §5.5);
+    the fields that were changed (the `changes` table, §4.5);
   - in `meta`: `kind = recovery`, the pathname of the database it belongs to, and the time of the
     sign-off.
 - It's encrypted with the database's password, so it is as safe on disk as the database. It holds
@@ -716,7 +714,7 @@ worth keeping a second copy of every secret in memory. `ClearDirty()` (on save) 
   `accounts.ncpwsafe-tmp`. Replacing the extension makes `accounts.dat` and `accounts.psafe` in one
   directory share a recovery file, so consider appending instead (`accounts.dat.ncpwsafe-tmp`);
   see Q9.
-- Saved like a database (§5.4): to a temporary name in the same directory, then renamed into place,
+- Saved like a database (§4.4): to a temporary name in the same directory, then renamed into place,
   owner-only (`0600`). A recovery file left from an earlier sign-off (the user chose Skip) is
   overwritten: the user was offered its changes when the database was opened and chose to leave
   them.
@@ -725,7 +723,7 @@ worth keeping a second copy of every secret in memory. `ClearDirty()` (on save) 
 - The message on stderr becomes `Unsaved changes were saved to accounts.ncpwsafe-tmp.` (or
   `Unsaved changes could not be saved and were discarded.`). The exit status stays 124.
 - A sign-off mustn't prompt or wait for input. Writing the file adds one key derivation (Argon2id,
-  about a second, §5.3); reuse the database's derived key if the library allows it, so the sign-off
+  about a second, §4.3); reuse the database's derived key if the library allows it, so the sign-off
   stays quick.
 
 #### On opening the database
@@ -782,7 +780,7 @@ worth keeping a second copy of every secret in memory. `ClearDirty()` (on save) 
 | `RecoveryDlg` (new) | The scrolling list of changes and the Yes/No/Skip question. Reads keys with `ReadKey()`, so auto sign-off works while it's open, and handles `KEY_RESIZE`. |
 | `PWSafeApp::SignOff()` | Writes the recovery file before `db_.Wipe()`, and records the result for the message in `main.cpp`. |
 | `PWSafeApp::OpenAndEdit()` | After unlocking, checks for a recovery file and shows `RecoveryDlg`. |
-| Man page (§4) | The recovery file under FILES, the new sign-off messages, and the CLI warnings. |
+| Man page | The recovery file under FILES, the new sign-off messages, and the CLI warnings. |
 
 #### Testing
 
@@ -810,110 +808,14 @@ worth keeping a second copy of every secret in memory. `ClearDirty()` (on save) 
 
 | # | Milestone | Depends on | Status |
 |---|---|---|---|
-| S1 | `IdleTimer`, the `auto-sign-off` preference, the shared key reader, sign-off by exception, wiping secrets, the exit code and message, and the tests. Document the preference in the man page if it exists by then (M1). | — | Done in #13; documented in the man page in #14 |
+| S1 | `IdleTimer`, the `auto-sign-off` preference, the shared key reader, sign-off by exception, wiping secrets, the exit code and message, and the tests. Document the preference in the man page. | — | Done in #13; documented in the man page in #14 |
 | S2 | Countdown warning in the command bar. | S1 | |
 | S3 | Clear the clipboard on sign-off. | S1; shares code with a clipboard timeout | |
 | S4 | Recovery file: per-field change tracking, saving the changes on sign-off, and merging them into the database when it is opened (§3.7). | S1, D2 (the recovery file is a `.ncpwsafe` file with the `changes` table); uses the help window's scrolling (U-6) | |
 
 ---
 
-## 4. Man page
-
-An `ncpwsafe(1)` manual page that describes the user interface, the keys for navigating it and for
-each of its functions, the command-line arguments, and the user preferences file. M1 was done in
-#14; §4.1 lists what's left.
-
-### 4.1 Current state
-
-M1 was done in #14:
-
-- `man/ncpwsafe.1.in`, written by hand in mdoc(7), with the sections in §4.2, including the
-  `auto-sign-off` preference and exit status 124 (§3).
-- `man/CMakeLists.txt` fills in the version with `configure_file()` (to `build/man/ncpwsafe.1`) and
-  installs the page to `share/man/man1`, except on Windows.
-- `cli/test_man_page.py` (`cli.man_page`) checks the page against `--help`, the command bar `Action`
-  lists and the key constants in `src/Prefs.h`, and lints it with mandoc, or groff when mandoc isn't
-  installed. It's documented in `test/README.md`.
-- `AGENTS.md` says to update the page with any change to an option, key, screen, preference,
-  environment variable or exit status.
-- `-h` is now accepted, `-h`/`--help` print the usage to stdout and exit 0, and the `--help` typos
-  are fixed.
-
-Since then, with the product releases (§6): `cmake --install` installs the executable too, and
-the release packages include the page, installed under `share/man/man1` in the Linux package and
-rendered to HTML in the Windows one. Nothing is left of this feature.
-
-The rest of this section is the design M1 followed.
-
-### 4.2 Contents
-
-One page, `ncpwsafe(1)`, with these sections:
-
-| Section | Contents |
-|---|---|
-| NAME, SYNOPSIS | One synopsis line for opening a database and one for each command. |
-| DESCRIPTION | What ncpwsafe does, the V1/V2 Password Safe formats, read-only mode, backups before saving, and the need for `xclip` to copy to the clipboard. |
-| COMMANDS | Opening a database (the default), `--generate-password`, `--export-db`, `--change-password`. `--test-db` only in Debug builds, so leave it out of the page or mark it as such. |
-| OPTIONS | Every option in `options[]`, grouped as in `--help`, with defaults. `--password-file`, and the terminal prompt that commands show without it (`-P/--password`, `--new-password` and `--new-password-file` were removed, since other users can read a password on the command line). |
-| USER INTERFACE | The screens and what each is for: the unlock prompt, the accounts list (collapsible groups, the title bar status, the copy confirmation), the account details dialog (sections, masked password, multi-line notes), change account password, generate password, change database password, the search bar, the `^G` help, message boxes and confirmations. What changes in read-only mode. Resizing the terminal. |
-| KEYS | A table of keys for each screen: the command bar keys from each window's `Action` list, plus the keys the command bar doesn't show (navigation, `/`, field movement, `y`/`n` in confirmations). |
-| PREFERENCES | Which file is read (§1.4), what ncpwsafe writes and how, the `-c/--config` override, the INI format, the `[template.NAME]` sections, and each key with its type, default and meaning: `db-pathname`, `backup-before-save`, `backup-count`, `theme`, `auto-sign-off` (§3), and later the template settings and theme overrides (§1, §2.3). How backup files are named, and which keys ncpwsafe writes itself (`db-pathname`, `backup.N`). |
-| FILES | The user and system configuration files (§1.4), the default database, backup files, the `.lock` file, and the database format (§5). |
-| ENVIRONMENT | `HOME`; `LC_ALL`/`LC_CTYPE`/`LANG` and the fallback to a UTF-8 `LC_CTYPE`; `TERM`; `NO_COLOR`; `DISPLAY` for `xclip`; `NCPWSAFE_XCLIP`. |
-| EXIT STATUS | 0 on success, the `ResultCode` values a user can see, and the auto sign-off code (§3). |
-| SECURITY | Passwords aren't taken on the command line, where other users can see them: they are typed at a prompt or read with `--password-file` (with `<(pass show …)` as an example). Core dumps and ptrace are blocked in Release builds. Auto sign-off. Copied passwords stay on the clipboard. |
-| EXAMPLES | Opening read-only, exporting to a file, generating ten passwords, changing the database password from files. |
-| SEE ALSO, AUTHORS | `xclip(1)`, Password Safe. |
-
-Keep the preferences file in a section of `ncpwsafe(1)` rather than in its own `ncpwsafe.ini(5)`
-page, so everything is in one place. Split it out later if it grows, for example once templates and
-theme overrides add their settings.
-
-### 4.3 Format and build
-
-- Write the page by hand in mdoc(7), as `man/ncpwsafe.1.in`. mdoc has semantic macros (options,
-  arguments, files, environment variables), and `mandoc -Tlint` can check it. groff and mandoc both
-  render it, so building needs no new dependency. Generating the page from Markdown with pandoc or
-  scdoc would add a build dependency, and the generated output is harder to get right in the details.
-- `configure_file()` the page into the build directory, filling in the version, so the page always
-  matches the build. The default preferences paths are fixed in `src/ProgArgs.cpp`, so the page can
-  state them directly.
-- Add install rules: `include(GNUInstallDirs)`, `install(TARGETS ncpwsafe)`, and
-  `install(FILES …/ncpwsafe.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1)`.
-- Preview with `man -l build/man/ncpwsafe.1`.
-- Ship the page with the release executables (§6).
-- Fix the `--help` typos at the same time, and keep `--help` and the page's OPTIONS in the same order
-  and wording.
-
-### 4.4 Keeping it current
-
-- CLI test `cli/test_man_page.py`:
-  - Every long option in the `--help` output appears in the page's OPTIONS section, and every option
-    in the page appears in `--help`.
-  - Every key constant in `src/Prefs.h` (except the `backup.N` entries) appears in the PREFERENCES
-    section.
-  - Every key in the `Action` lists in `src/*.cpp` appears in the KEYS section. This one reads the
-    sources and is the most brittle; drop it if it gets in the way.
-- Lint the page with `mandoc -Tlint` (or `groff -mdoc -ww -z`) in a test that exits 77, and so is
-  skipped, when neither is installed.
-- Add a line to `AGENTS.md`: changing an option, a key, a screen or a preference means updating the
-  man page in the same change. Document the new test in `test/README.md`.
-- The `^G` help overlay (U-6) and the KEYS section describe the same keys; keep their wording the
-  same. Once U-6 registers the navigation keys too, the consistency test can check the KEYS section
-  against the `Action` lists alone.
-
-### 4.5 Milestones
-
-| # | Milestone | Depends on | Status |
-|---|---|---|---|
-| M1 | The page for the current application, `configure_file()` and install rules, the lint and consistency tests, the `AGENTS.md` note, and the `--help` typo fixes. | — | Done in #14, except `install(TARGETS ncpwsafe)` |
-
-After M1, each feature updates the page in its own change (S1's `auto-sign-off` was added with M1; D3
-adds `--import`, P4 adds `--template`, theme overrides add `[theme]`), rather than in a separate milestone.
-
----
-
-## 5. New database format
+## 4. New database format
 
 Replace the Password Safe V2 format as ncpwsafe's data store with a new encrypted format: an SQLite
 database, encrypted and authenticated as a whole. Support for the format is built as a separate C
@@ -922,7 +824,7 @@ and the TUI, converts a Password Safe V1 or V2 file to the new format.
 
 The library is `libncpwsafe` (C prefix `ncpw_`), and its files use the extension `.ncpwsafe` (Q8).
 
-### 5.1 Why replace V2
+### 4.1 Why replace V2
 
 - **Weak cryptography.** V1/V2 use Blowfish (64-bit blocks) and a SHA-1 based key derivation with a small, fixed work factor, so the password can be guessed quickly from a stolen file. The file has no
   authentication: changes to the ciphertext aren't detected.
@@ -932,7 +834,7 @@ The library is `libncpwsafe` (C prefix `ncpw_`), and its files use the extension
 - V3, Password Safe's current format, fixes some of this (Twofish, SHA-256 key stretching, HMAC) but
   is still a fixed record format, and libpwsafe doesn't support it.
 
-### 5.2 Goals
+### 4.2 Goals
 
 1. Strong, current cryptography: a memory-hard password KDF and authenticated encryption, with
    parameters stored in the file so they can be raised later.
@@ -943,7 +845,7 @@ The library is `libncpwsafe` (C prefix `ncpw_`), and its files use the extension
 6. A small, documented format that can be read again in 20 years, specified independently of the
    code.
 
-### 5.3 Encryption: options considered
+### 4.3 Encryption: options considered
 
 | Option | How it works | Verdict |
 |---|---|---|
@@ -969,7 +871,7 @@ libsodium is packaged by every Linux distribution, OpenBSD and vcpkg. Neither ne
 OpenSSL before 3.2 (no Argon2) provides everything needed. ncpwsafe doesn't use nettle, and
 libpwsafe uses OpenSSL's libcrypto.
 
-### 5.4 File format (version 1)
+### 4.4 File format (version 1)
 
 All integers are little-endian. The header is authenticated as associated data (AAD) of the payload,
 so changing any header byte makes the file fail to open.
@@ -1036,7 +938,7 @@ file is told it is in use, and can open it read-only.
 **Not protected against**: an attacker replacing the file with an older copy of itself (rollback).
 Detecting that needs state kept outside the file, which is out of scope.
 
-### 5.5 Schema (version 1)
+### 4.5 Schema (version 1)
 
 The schema version is `PRAGMA user_version`, separate from the file format version. The library
 migrates older schemas when it opens a file and refuses files with a newer schema or format version
@@ -1091,11 +993,11 @@ CREATE TABLE changes (           -- Recovery files only (§3.7); empty in a data
 - Added later through migrations, not in version 1: password history, last-used times (left out on
   purpose: they record behaviour), tags, attachments.
 
-### 5.6 Library: `libncpwsafe`
+### 4.6 Library: `libncpwsafe`
 
 A separate repository, set up like libpwsafe: C17, CMake presets and toolchains, GoogleTest, a C API
 with the same conventions (`PRC_*`-style result codes through an optional `int *rc`, caller-freed
-results), and `docs/format.md` holding the specification in §5.4 and §5.5. ncpwsafe pulls it with
+results), and `docs/format.md` holding the specification in §4.4 and §4.5. ncpwsafe pulls it with
 `FetchContent` in `cmake/ResolveDependencies.cmake`, like libpwsafe.
 
 **Dependencies:** libsodium, and SQLite. Compile the SQLite amalgamation into the library, with its
@@ -1144,7 +1046,7 @@ read-only directory) leaving the old file intact, and that no file other than th
 lock is created next to it. Fuzz the header and payload parsing (libFuzzer or AFL) in CI. Run under
 ASan and UBSan.
 
-### 5.7 Changes in ncpwsafe
+### 4.7 Changes in ncpwsafe
 
 - **Data model:** `AccountRecord` and `AccountRecords` keep their dirty tracking, but use
   ncpwsafe's own `FieldType` enum instead of libpwsafe's `PwsFieldType`, so the model no longer
@@ -1154,9 +1056,9 @@ ASan and UBSan.
   and changed records, `ncpw_entry_delete()` for deleted ones), then `ncpw_db_save()`. Moving the UI
   onto the library's entries directly can come later; this keeps the change small. The file type is
   found by `ncpw_file_is_ncpwsafe()`, then by trying libpwsafe.
-- **V1/V2 files** open read-only, with a message offering to import them (§5.8). ncpwsafe no longer
+- **V1/V2 files** open read-only, with a message offering to import them (§4.8). ncpwsafe no longer
   writes V1/V2 files.
-- **Create a new database** (an item in §7.2): the TUI offers it when the database in the prefs or
+- **Create a new database** (an item in §6.2): the TUI offers it when the database in the prefs or
   on the command line doesn't exist, asking for the password twice; the CLI gets `--create-db`.
 - **`--change-password`** works on new-format files only; for a V1/V2 file it says to import it
   first. **`--export-db`** reads both. **`--test-db`** and the `e2e-mkdb` test helper write the new
@@ -1168,10 +1070,10 @@ ASan and UBSan.
 - **Backups** (`backup-before-save`, `backup-count`) work unchanged: they copy the encrypted file.
 - **Dependencies:** libsodium (pkg-config, and vcpkg for Windows), through the library. Update
   `AGENTS.md`, the README, CI and the devcontainers.
-- **Docs:** the man page (§4) gets the import and create commands and a FILES entry for the format,
+- **Docs:** the man page gets the import and create commands and a FILES entry for the format,
   pointing to the library's `docs/format.md`.
 
-### 5.8 Import from Password Safe V1/V2
+### 4.8 Import from Password Safe V1/V2
 
 **CLI**
 
@@ -1215,7 +1117,7 @@ ncpwsafe --import [--password-file=PATH] [--keep-password]
 - Later, optional: an "Import into this database" command that merges a V1/V2 file into the open
   database, matching accounts by UUID and asking what to do with conflicts.
 
-### 5.9 Testing in ncpwsafe
+### 4.9 Testing in ncpwsafe
 
 - Unit tests: the V1/V2 → new format mapping (UUIDs, the V1 name split, legacy text, extra fields),
   and `AccountDb` saving only changed records.
@@ -1229,7 +1131,7 @@ ncpwsafe --import [--password-file=PATH] [--keep-password]
   that the prefs point at the new file afterwards.
 - The existing CLI and TUI tests switch to new-format fixtures.
 
-### 5.10 Milestones
+### 4.10 Milestones
 
 | # | Milestone | Depends on |
 |---|---|---|
@@ -1241,13 +1143,13 @@ ncpwsafe --import [--password-file=PATH] [--keep-password]
 
 ---
 
-## 6. Product releases
+## 5. Product releases
 
 Publish ncpwsafe as ready-to-run executables, so users don't have to build it and its dependencies
 from source. Pushing a version tag (`v*`) builds, tests and packages ncpwsafe for Linux and Windows
 and attaches the packages, with the man page, to a GitHub release.
 
-### 6.1 Current state
+### 5.1 Current state
 
 R1 to R4 are built, but no release has been made yet: the first is made by pushing the tag
 `v0.9.0` (see Releasing in `README.md`). Try the workflow first with a dry run.
@@ -1262,11 +1164,11 @@ R1 to R4 are built, but no release has been made yet: the first is made by pushi
   also builds the static preset. Neither workflow has run on GitHub yet.
 - `cmake/MakePackage.cmake` makes the packages with `cmake --install`; `release.package` tests it.
 - Linux: the `x64-linux-gcc-static-release` preset links every dependency except glibc
-  statically (§6.5). libpwsafe uses OpenSSL's libcrypto, not nettle as this plan first said:
+  statically (§5.5). libpwsafe uses OpenSSL's libcrypto, not nettle as this plan first said:
   ncpwsafe links ncurses, ICU and libcrypto.
-- README screenshots: `docs/images/`, taken with `docs/images/make-screenshots.py` (§6.8).
+- README screenshots: `docs/images/`, taken with `docs/images/make-screenshots.py` (§5.8).
 
-### 6.2 Goals
+### 5.2 Goals
 
 - A tag is a release: one push of `vX.Y.Z` produces the GitHub release, with no manual steps except
   writing the release notes.
@@ -1275,7 +1177,7 @@ R1 to R4 are built, but no release has been made yet: the first is made by pushi
 - The Windows executable runs on a stock Windows 10 or later, without installing anything.
 - Users can check what they downloaded: checksums for every file.
 
-### 6.3 Versions
+### 5.3 Versions
 
 - [Semantic versioning](https://semver.org): `MAJOR.MINOR.PATCH`, starting from `0.9.0`. Before 1.0,
   a minor version may change behaviour or the database format; say so in the release notes.
@@ -1288,7 +1190,7 @@ R1 to R4 are built, but no release has been made yet: the first is made by pushi
   (the same change is planned for libconfini in §1.4). A release of either fork is then a deliberate
   change to ncpwsafe.
 
-### 6.4 Packages
+### 5.4 Packages
 
 | File | Contents |
 |---|---|
@@ -1297,7 +1199,7 @@ R1 to R4 are built, but no release has been made yet: the first is made by pushi
 | `SHA256SUMS` | The SHA-256 of each package |
 
 - Build the archives with `cmake --install` into a staging directory, then archive it. This needs
-  the missing `install(TARGETS ncpwsafe)` rule (§4.1), and keeps the packages and a source install
+  the `install(TARGETS ncpwsafe)` rule from R1, and keeps the packages and a source install
   the same. CPack can make the archives, but a few lines of shell are simpler to read; pick one in
   R2.
 - ncpwsafe is GPLv3, and the statically linked libraries are GPL-compatible (ncurses is MIT-style,
@@ -1307,7 +1209,7 @@ R1 to R4 are built, but no release has been made yet: the first is made by pushi
   display) to copy to the clipboard. Windows uses the native clipboard.
 - Mention auto sign-off's default of 5 minutes in the first release's notes (§3.4).
 
-### 6.5 Linux build
+### 5.5 Linux build
 
 **Decision (R3):** link everything statically except glibc, rather than build against musl. The
 executable is built on ubuntu-22.04 with `-static-libstdc++ -static-libgcc` and the static
@@ -1337,7 +1239,7 @@ The original musl plan follows, for reference.
   `--version` and `--generate-password` on a different distro image (for example Debian and Fedora)
   as a smoke test.
 
-### 6.6 Windows build
+### 5.6 Windows build
 
 - Switch the release build to the static CRT (`x64-windows-static`, release only, as an overlay
   triplet like `triplets/x64-windows-static-md-release.cmake`), so the Visual C++ Redistributable
@@ -1345,7 +1247,7 @@ The original musl plan follows, for reference.
 - Code signing: an unsigned executable gets SmartScreen warnings. Leave it unsigned at first and say
   so in the release notes; consider signing later (Q10).
 
-### 6.7 Workflow
+### 5.7 Workflow
 
 - Keep `build.yml` for pull requests and `main`. Add `release.yml`, run on `v*` tags only, or add
   release jobs to `build.yml` behind `if: startsWith(github.ref, 'refs/tags/v')`, sharing the vcpkg
@@ -1360,7 +1262,7 @@ The original musl plan follows, for reference.
   (`actions/attest-build-provenance`), so users can check that a package was built by the workflow
   from the tag. It's cheap to add and suits a password manager.
 
-### 6.8 README screenshots
+### 5.8 README screenshots
 
 Add two screenshots to `README.md`, near the top, so visitors to the repository and the release
 page can see what ncpwsafe looks like before downloading it:
@@ -1383,7 +1285,7 @@ page can see what ncpwsafe looks like before downloading it:
   account) and a terminal-to-image tool, so they can be retaken with one command. Only worth it if
   the UI keeps changing.
 
-### 6.9 Testing
+### 5.9 Testing
 
 - The release workflow runs the full CTest suite on each platform before packaging, as CI does.
 - CLI test for `--version`: prints the version from `config.h` and exits 0.
@@ -1405,26 +1307,26 @@ page can see what ncpwsafe looks like before downloading it:
   from a source checkout with a downloaded executable (a script or a CMake option that points
   `NCPWSAFE` at it), and add the step to `docs/release-process.md` §5.
 
-### 6.10 Milestones
+### 5.10 Milestones
 
 | # | Milestone | Depends on | Status |
 |---|---|---|---|
-| R1 | `--version`; `install(TARGETS ncpwsafe)`; pin `libpwsafe` and `libconfini`; the version-against-tag check. | M1 | Done (commit hashes, as the forks have no tags) |
+| R1 | `--version`; `install(TARGETS ncpwsafe)`; pin `libpwsafe` and `libconfini`; the version-against-tag check. | — | Done (commit hashes, as the forks have no tags) |
 | R2 | Release workflow: Windows package (static CRT), and the current dynamically linked Linux build packaged as is, labelled for the runner's Ubuntu version; `SHA256SUMS`; draft release. | R1 | Done, with R3's Linux package; not yet run on GitHub |
-| R3 | Statically linked Linux build (musl), tested on other distros, replacing R2's Linux package. | R2 | Done, with glibc instead of musl (§6.5) |
-| R4 | README screenshots of the accounts list and of editing an account (§6.8). | — | Done, scripted |
+| R3 | Statically linked Linux build (musl), tested on other distros, replacing R2's Linux package. | R2 | Done, with glibc instead of musl (§5.5) |
+| R4 | README screenshots of the accounts list and of editing an account (§5.8). | — | Done, scripted |
 | R5 | Optional: attestations, Windows code signing, distro packages (AUR, a Debian package). | R2 | |
-| R6 | TUI tests on Windows (§6.9): they need tmux, so they are skipped there today. | R2 | |
-| R7 | Run the TUI tests on their own against a release package downloaded from GitHub, Linux and Windows (§6.9). | R6 | |
+| R6 | TUI tests on Windows (§5.9): they need tmux, so they are skipped there today. | R2 | |
+| R7 | Run the TUI tests on their own against a release package downloaded from GitHub, Linux and Windows (§5.9). | R6 | |
 
 ---
 
-## 7. Other work
+## 6. Other work
 
 Items from the old `TODO.md` that the features above don't cover. Items they do cover are listed
-in §7.4.
+in §6.4.
 
-### 7.1 Bugs
+### 6.1 Bugs
 
 - Crash if the terminal doesn't support UTF-8. Probably fixed by #11, which links the wide-character
   ncurses libraries and sets a UTF-8 `LC_CTYPE` (falling back to `C.UTF-8`) when the user's locale
@@ -1434,10 +1336,10 @@ in §7.4.
 - Other known bugs are GitHub issues labelled `bug` (see "Plans and bugs" in [`AGENTS.md`](../AGENTS.md)). The bugs found
   while writing the end-to-end tests were fixed in #11.
 
-### 7.2 Features
+### 6.2 Features
 
-- ~~Create a new database.~~ Part of the new format (§5.7, D2).
-- ~~Product releases.~~ Now a feature of its own (§6).
+- ~~Create a new database.~~ Part of the new format (§4.7, D2).
+- ~~Product releases.~~ Now a feature of its own (§5).
 
 #### Export selected accounts (X1)
 
@@ -1547,13 +1449,13 @@ iterates `AccountRecords` and writes the matches, so no second copy of the passw
 X1 needs nothing from the new format. The selection works on `AccountRecords`, so D2 carries it over
 without change.
 
-### 7.3 Backlog
+### 6.3 Backlog
 
 - Move strings to a string resource file for i18n.
   - Check the library used by pwsafe-cli.
-- YubiKey support. The new format's key slots (§5.4) leave room for it.
+- YubiKey support. The new format's key slots (§4.4) leave room for it.
 
-### 7.4 Covered by this plan
+### 6.4 Covered by this plan
 
 | Old `TODO.md` item | Where |
 |---|---|
@@ -1561,51 +1463,16 @@ without change.
 | Fix password policies | §1 (P2) |
 | Save password policy to account entry | §1, account links (P6) |
 | Close db after timeout (test by putting the computer to sleep) | §3 auto sign-off (S1) |
-| Update the CI/CD pipeline for product releases | §6 product releases |
+| Update the CI/CD pipeline for product releases | §5 product releases |
 
-"Colors", "Improve command bar", "F1 Help" and "Display user name in account list" were done in #12
-(§7.5).
+"Colors", "Improve command bar", "F1 Help" and "Display user name in account list" were done in #12.
 
-### 7.5 Done
-
-- Auto sign-off after a period without input (S1, #13)
-- The `ncpwsafe(1)` man page, its consistency and lint test, and `-h`/`--help` fixes (M1, #14)
-- UI brush-up milestones U-1, U-2/U-4, U-5 and U-6, and parts of U-9 and U-10 (#12, see §2.8),
-  which also cover the old items "Colors", "Improve command bar", "F1 Help" and "Display user name
-  in account list"
-- Multiline notes fields (`TextArea`, `DialogField::m_height`) (#12)
-- Windows build with MSVC and vcpkg, in CI (#4)
-- Export database, and export as CSV
-- Write last opened database to prefs
-- Database copy-on-backup, and backup on save
-- Change master password
-- Fix deleting a record
-- Compatibility with Nicolas Dade's pwsafe databases
-- Generate passwords from the CLI, including N passwords
-- Search
-- Remove the `MenuInfoData` class
-- Secure random password generation (P1, #8)
-- Passwords from a file (`--password-file`, `--new-password-file`); `-P` and `--new-password`
-  deprecated and hidden from `ps` (#8)
-- Open the database with the password given on the command line, and report why it couldn't be used
-  (#8)
-- Clipboard copy: run the program in `NCPWSAFE_XCLIP`, and report `xclip` errors (#8)
-- Resize windows and dialogs when the terminal is resized (#9)
-- End-to-end tests of the CLI and the TUI (#10)
-- Fixes from the end-to-end tests (#11): non-ASCII account text, message boxes that wrap, search
-  with capital letters, editing an account's group or title deleting another account, crashes with
-  no account selected, `--password-policy` by name, the `--change-password` exit code, `--export-db` without `-o`,
-  core dumps and ptrace blocked in Release builds, and in-source builds rejected
-- Password prompts on the terminal, without echo, for the commands that need a password when
-  `--password-file` isn't given, and for the new password of `--change-password` (twice);
-  `-P`/`--password`, `--new-password` and `--new-password-file` removed
-
-## 8. Open questions
+## 7. Open questions
 
 - ~~**Q1. Several databases.**~~ Settled: templates belong to the user, defined by hand in the
-  configuration files, and each account names its template in the new format's `template` column (§1.4, §5.5).
+  configuration files, and each account names its template in the new format's `template` column (§1.4, §4.5).
   Links are per database by construction, and every database shares the user's templates.
-- ~~**Q2. Template links in the database.**~~ Settled by the new format (§5): the database stores
+- ~~**Q2. Template links in the database.**~~ Settled by the new format (§4): the database stores
   the template name of each account; the templates themselves stay in the configuration files.
 - ~~**Q3. Replace `menu` in `AccountsWin`?**~~ Settled in #12: `AccountsWin` draws the list itself
   from `AccountList`, without the `menu` library.
@@ -1632,20 +1499,14 @@ without change.
   belongs to (§3.7).
 - **Q10. Windows code signing.** Sign `ncpwsafe.exe`, so SmartScreen doesn't warn on first run?
   It needs a certificate (a yearly cost, or a free signing service for open-source projects such as
-  SignPath) and a secret in the workflow. Unsigned is fine for the first releases (§6.6).
+  SignPath) and a secret in the workflow. Unsigned is fine for the first releases (§5.6).
 
-## 9. Suggested order
+## 8. Suggested order
 
-1. ~~**P1** (RNG fix)~~: done.
-2. ~~**U-1, U-5, U-6, U-2/U-4**~~ (theme, command bar, help, grouped list): done in #12.
-3. ~~**S1** (auto sign-off)~~: done in #13.
-4. ~~**M1** (man page)~~: done in #14.
-5. ~~**R1 to R4**~~ (versions, release workflow, static Linux build, README screenshots): built;
-   the first release is made by pushing `v0.9.0`.
-6. **D1 → D4** (new format, library, import): the data store everything else builds on.
-7. **C1**, **P2 → P4** (configuration files, templates and CLI): the CLI half of templates without UI
+1. **D1 → D4** (new format, library, import): the data store everything else builds on.
+2. **C1**, **P2 → P4** (configuration files, templates and CLI): the CLI half of templates without UI
    work.
-8. **U-11** (message boxes) and the rest of **U-6** (help scrolling, navigation keys).
-9. **P5, P6**: the template picker and account links, built on the theme.
-10. **U-7/U-8** (search and navigation), then the remaining U items, S2, S3, S4 and D5.
-11. **X1** (export selected accounts) can be done at any point: it doesn't depend on the other work.
+3. **U-11** (message boxes) and the rest of **U-6** (help scrolling, navigation keys).
+4. **P5, P6**: the template picker and account links, built on the theme.
+5. **U-7/U-8** (search and navigation), then the remaining U items, S2, S3, S4 and D5.
+6. **X1** (export selected accounts) can be done at any point: it doesn't depend on the other work.

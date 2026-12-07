@@ -67,7 +67,7 @@ ctest --preset=x64-linux-gcc-debug -L cli     # end-to-end CLI tests (-L tui: UI
 
 ## Plans and bugs
 
-- `docs/dev-plan.md` tracks planned features, enhancements and the to-do backlog (§3). An enhancement goes there, not into an issue.
+- `docs/dev-plan.md` tracks planned features, enhancements and the to-do backlog (§6.3). An enhancement goes there, not into an issue.
 - Known bugs are GitHub issues labelled `bug` and one severity label:
   - **`severity: critical`**: a bug that loses or corrupts account data, or exposes secrets.
   - **`severity: important`**: a bug that breaks the build, the tests or a security guarantee, or that gets in the way of normal use.
