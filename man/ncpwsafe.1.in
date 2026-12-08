@@ -142,6 +142,13 @@ may name one of the inputs, with
 the inputs are read before anything is written, and the output is replaced
 only once the merged database is written whole, so a conflict or an error
 leaves it as it was.
+No backup copy is made of a file that the output replaces, whatever
+.Cm backup-before-save
+says.
+Unlike a save in the user interface, the merge makes no backup copy of the
+file it replaces, whatever
+.Cm backup-before-save
+says; copy the file first to keep it.
 .It Fl -test-db
 Write a database of generated test accounts to
 .Ar database ,

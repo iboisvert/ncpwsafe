@@ -94,6 +94,7 @@ struct AccountDb
      * Read the records of the account database at `pathname` as they are in the file:
      * in the file's order, without giving a UUID to a record that has none, and keeping
      * records that have the same UUID. Records() is unchanged.
+     * WriteDb() writes the records in the order of Records(), so they read back in that order.
      * The records are appended to `records`.
      */
     static bool ReadRecords(const std::string &pathname, const std::string &password,

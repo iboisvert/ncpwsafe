@@ -110,7 +110,7 @@ public:
         : base_(base), lhs_(lhs), rhs_(rhs), base_index_(IndexByUuid(base)), lhs_index_(IndexByUuid(lhs)),
           rhs_index_(IndexByUuid(rhs))
     {
-        // Growing the vector would copy the records (AccountRecord has no move constructor),
+        // Growing the vector would copy the records (AccountRecord has no move constructor, #47),
         // and leave the old copies unwiped
         records_.reserve(base.size() + lhs.size() + rhs.size());
     }
@@ -240,15 +240,19 @@ private:
             AddChange(MergedAccount::Change::CHANGED, MergeSource::BOTH, merged).fields = changes;
             for (const MergedField &field : changes)
             {
-                if (field.type == FT_GROUP || field.type == FT_TITLE)
+                if (field.type != FT_GROUP && field.type != FT_TITLE)
                 {
-                    origin = {SameNameAccounts::Origin::How::RENAMED, field.source};
+                    continue;
                 }
+                // The group from one copy and the title from the other: both renamed it
+                const bool renamed = origin.how == SameNameAccounts::Origin::How::RENAMED;
+                origin = {SameNameAccounts::Origin::How::RENAMED,
+                          renamed && origin.source != field.source ? MergeSource::BOTH : field.source};
             }
         }
-        // AccountRecord has no move constructor: copy, and wipe the original
-        records_.push_back(merged);
-        merged.Wipe();
+        // Swapped in, not copied: AccountRecord has no move constructor (#47)
+        records_.emplace_back();
+        swap(records_.back(), merged);
         origins_.push_back(origin);
     }
 
@@ -282,7 +286,7 @@ private:
         }
     }
 
-    /** The names that more accounts have after the merge than in base */
+    /** The names that several accounts have after the merge, at least one of which didn't have it in base */
     void FindSameNames()
     {
         using Name = std::pair<std::string_view, std::string_view>;
@@ -301,7 +305,10 @@ private:
         for (const Name &name : order)
         {
             const std::vector<size_t> &indexes = named[name];
-            if (indexes.size() < 2 || indexes.size() <= CountNamed(base_, name.first, name.second))
+            const bool new_to_name = std::any_of(indexes.begin(), indexes.end(), [&](size_t i) {
+                return origins_[i].how != SameNameAccounts::Origin::How::IN_BASE;
+            });
+            if (indexes.size() < 2 || !new_to_name)
             {
                 continue;
             }

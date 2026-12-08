@@ -1342,8 +1342,12 @@ field.
 M1 is done, as designed below: `--merge-db` (`Merge.{h,cpp}`, `MergeDbCommand.{h,cpp}`), with unit
 tests in `test/Merge-tests.cpp` and CLI tests in `cli.merge_db`. Where it differs or adds detail:
 
-- "Base's order" is the order libpwsafe reads base's accounts in (`AccountDb::ReadRecords()`), which
-  is the order they were written in, not sorted as the accounts list sorts them.
+- "Base's order" is the order of the accounts in base's file, not sorted as the accounts list sorts
+  them. libpwsafe lists the records it reads last to first, so `AccountDb::ReadRecords()` reverses
+  them, and `AccountDb::WriteDb()` now writes the records in the collection's order (it used to
+  write them last to first).
+- No backup is made of an output file that `--force` replaces, unlike a save in the TUI
+  (`backup-before-save`); the man page says so.
 - `MergeDbCommand` tries every password it knows on a copy before prompting for it: the
   `--password-file` password, base's, then lhs's for rhs.
 - A copy's prompt that can't be shown, because there's no terminal, fails with

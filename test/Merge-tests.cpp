@@ -351,6 +351,30 @@ TEST(MergeTest, SameNameByRenaming)
     EXPECT_EQ(result.same_names[0].accounts[1].source, MergeSource::RHS);
 }
 
+TEST(MergeTest, SameNameNewPairAtBasesCount)
+{
+    // Two accounts are named Banking/Card in base and after the merge, but not the same two
+    const AccountRecord a = Account(1, "Banking", "Card"), b = Account(2, "Banking", "Card");
+    MergeResult result = Merge({a, b}, {With(a, FT_TITLE, "Old card"), b}, {a, b, Account(3, "Banking", "Card")});
+    ASSERT_EQ(result.same_names.size(), 1u);
+    ASSERT_EQ(result.same_names[0].accounts.size(), 2u);
+    EXPECT_EQ(result.same_names[0].accounts[1].how, SameNameAccounts::Origin::How::ADDED);
+}
+
+TEST(MergeTest, SameNameRenamedInBothCopies)
+{
+    // lhs moved it to the group, rhs gave it the title
+    const AccountRecord a = Account(1, "Ops", "Build"), b = Account(2, "Work", "Server");
+    MergeResult result = Merge({a, b}, {a, With(b, FT_GROUP, "Ops")}, {a, With(b, FT_TITLE, "Build")});
+    ASSERT_EQ(result.same_names.size(), 1u);
+    ASSERT_EQ(result.same_names[0].accounts.size(), 2u);
+    EXPECT_EQ(result.same_names[0].accounts[1].how, SameNameAccounts::Origin::How::RENAMED);
+    EXPECT_EQ(result.same_names[0].accounts[1].source, MergeSource::BOTH);
+    EXPECT_EQ(MergeDbCommand::FormatWarnings(result, FILES),
+              "Warning: 2 accounts are named Ops/Build, in base and renamed in both copies.\n"
+              "Open merged.dat and rename or delete one of them.\n");
+}
+
 TEST(MergeTest, SameNameAlreadyInBaseIsNotWarnedAbout)
 {
     const AccountRecord a = Account(1, "Banking", "Chequing"), b = Account(2, "Banking", "Chequing");

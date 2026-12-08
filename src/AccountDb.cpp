@@ -2,6 +2,8 @@
 #include "AccountDb.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <iterator>
 #include "Filesystem.h"
 #include "Utils.h"
 
@@ -44,14 +46,20 @@ bool AccountDb::ReadRecords(const std::string &pathname, const std::string &pass
     if (status)
     {
         std::unique_ptr<PwsDbRecord, decltype(&pws_free_db_records)> guard{precords, pws_free_db_records};
-        // Growing the vector would copy the records (AccountRecord has no move constructor),
-        // and leave the old copies unwiped
+        // AccountRecord has no move constructor (#47): growing the vector, or pushing a
+        // temporary, would copy records and leave the old copies unwiped. So reserve, and
+        // swap each record in
         const int count = pws_db_record_count(precords);
-        records.reserve(records.size() + static_cast<size_t>(std::max(count, 0)));
+        const size_t first = records.size();
+        records.reserve(first + static_cast<size_t>(std::max(count, 0)));
         for (const PwsDbRecord *prec = precords; prec; prec = prec->next)
         {
-            records.push_back(AccountRecord::FromPwsDbRecord(prec));
+            AccountRecord rec = AccountRecord::FromPwsDbRecord(prec);
+            records.emplace_back();
+            swap(records.back(), rec);
         }
+        // libpwsafe lists the records last to first
+        std::reverse(records.begin() + static_cast<std::ptrdiff_t>(first), records.end());
     }
     return status;
 }
@@ -59,9 +67,12 @@ bool AccountDb::ReadRecords(const std::string &pathname, const std::string &pass
 PwsDbRecord *AccountDb::ConvertToPwsafeRecords()
 {
     PwsDbRecord *phead = nullptr;
-    for (const AccountRecord &ar : records_)
+    // Each record goes at the head of the list: add them last to first, so that the list,
+    // and the file, has them in the order of the collection
+    const auto rend = std::make_reverse_iterator(records_.begin());
+    for (auto it = std::make_reverse_iterator(records_.end()); it != rend; ++it)
     {
-        PwsDbRecord *prec = ar.ToPwsDbRecord(phead);
+        PwsDbRecord *prec = it->ToPwsDbRecord(phead);
         if (!prec)
         {
             pws_free_db_records(phead);
