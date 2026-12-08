@@ -25,6 +25,11 @@ class ChangeDbPasswordTest(e2elib.TuiTestCase):
         app.wait_until(lambda: all(k in app.screen()[-1] for k in DIALOG_KEYS), "the dialog's command bar")
         self.assertNotIn("Enter View", app.screen()[-1])
 
+    def waitAccountsCommandBar(self, app):
+        # The accounts list sets its command bar again after the dialog or message box has
+        # closed and, for ^S, after the database is written: wait for it
+        app.wait_until(lambda: "Enter View" in app.screen()[-1], "the accounts list's command bar")
+
     def fill(self, app, current, new, confirm):
         app.send("C-c")
         app.wait_for(TITLE)
@@ -115,7 +120,7 @@ class ChangeDbPasswordTest(e2elib.TuiTestCase):
         app.send("n")
         app.wait_gone(UNSAVED)
         self.assertNotIn(TITLE, app.text())
-        self.assertIn("Enter View", app.screen()[-1])
+        self.waitAccountsCommandBar(app)
         self.assertEqual(digest(db), before)
         # The changes are still there, unsaved
         self.assertIn("small.dat * ", app.screen()[0])
@@ -133,7 +138,7 @@ class ChangeDbPasswordTest(e2elib.TuiTestCase):
         self.fill(app, e2elib.SMALL_PASSWORD, NEW_PASSWORD, NEW_PASSWORD)
         app.wait_gone(TITLE)
         app.wait_until(lambda: digest(db) != before, "the database to be written")
-        self.assertIn("Enter View", app.screen()[-1])
+        self.waitAccountsCommandBar(app)
         # The database is written straight away, with a backup
         self.assertDbContains(db, self.password_file(NEW_PASSWORD), e2elib.read_spec())
         self.assertEqual(len(self.backups_of(db)), 1)
@@ -190,7 +195,7 @@ class ChangeDbPasswordTest(e2elib.TuiTestCase):
         app.wait_gone(TITLE)
         self.assertEqual(digest(db), before)
         # The accounts list's command bar is back
-        app.wait_until(lambda: "Enter View" in app.screen()[-1], "the accounts list's command bar")
+        self.waitAccountsCommandBar(app)
 
 
 if __name__ == "__main__":
