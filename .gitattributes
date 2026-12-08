@@ -5,4 +5,4 @@
 man/*.in text eol=lf
 # Patches for vcpkg ports: git apply, which vcpkg uses, needs them to match
 # the LF line endings of the sources they patch
-ports/**/*.patch text eol=lf
+vcpkg/ports/**/*.patch text eol=lf
