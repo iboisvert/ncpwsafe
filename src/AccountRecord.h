@@ -23,6 +23,12 @@ public:
 
     AccountRecord(std::initializer_list<value_type> fields): fields_(fields) { }
 
+    /** The fields, by type */
+    const std::map<uint8_t, std::string> &Fields() const
+    {
+        return fields_;
+    }
+
     /** Returns `true` if any field has been modified */
     bool IsDirty() const
     {

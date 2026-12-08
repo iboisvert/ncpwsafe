@@ -41,6 +41,19 @@ public:
         // empty
     }
 
+    /** The records in the order given, not sorted */
+    explicit AccountRecords(AccountRecordCollection records):
+        records_(std::move(records))
+    {
+        // empty
+    }
+
+    /** Number of records */
+    size_t size() const
+    {
+        return records_.size();
+    }
+
     iterator begin()
     {
         return records_.begin();

@@ -1339,8 +1339,20 @@ field.
 
 ### 6.1 Current state
 
-There's no merge: `--export-db` writes a CSV file, and nothing reads one back. Bringing two copies
-together means comparing them by eye in the TUI and retyping the changes into one of them.
+M1 is done, as designed below: `--merge-db` (`Merge.{h,cpp}`, `MergeDbCommand.{h,cpp}`), with unit
+tests in `test/Merge-tests.cpp` and CLI tests in `cli.merge_db`. Where it differs or adds detail:
+
+- "Base's order" is the order libpwsafe reads base's accounts in (`AccountDb::ReadRecords()`), which
+  is the order they were written in, not sorted as the accounts list sorts them.
+- `MergeDbCommand` tries every password it knows on a copy before prompting for it: the
+  `--password-file` password, base's, then lhs's for rhs.
+- A copy's prompt that can't be shown, because there's no terminal, fails with
+  `the password of --password-file doesn't open rhs.dat, and there is no terminal to prompt for its
+  password on`.
+- The warning about accounts with the same name also covers an account renamed in a copy to the
+  name of another (`in base and renamed in rhs`).
+- A V1 database can't be made in the CLI tests (`e2e-mkdb` writes V2), so its error is unit-tested
+  only (`MergeDbCommand::CheckRecords()`).
 
 ### 6.2 Command line
 
@@ -1558,7 +1570,7 @@ from both). `entry_fields` rows are merged as fields keyed by their type.
 
 | # | Milestone | Depends on |
 |---|---|---|
-| M1 | `Merge`, `MergeDbCommand`, the options, the report, the error messages, man page and tests, as above. | — |
+| M1 | **Done.** `Merge`, `MergeDbCommand`, the options, the report, the error messages, man page and tests, as above. | — |
 
 M1 needs nothing from the new format (§4); §6.11 says how D2 changes it.
 
@@ -1752,5 +1764,5 @@ without change.
 3. **U-11** (message boxes) and the rest of **U-6** (help scrolling, navigation keys).
 4. **P5, P6**: the template picker and account links, built on the theme.
 5. **U-7/U-8** (search and navigation), then the remaining U items, S2, S3, S4 and D5.
-6. **X1** (export selected accounts) and **M1** (merge databases, §6) can be done at any point:
-   they don't depend on the other work.
+6. **X1** (export selected accounts) can be done at any point: it doesn't depend on the other work.
+   **M1** (merge databases, §6) is done.

@@ -7,6 +7,10 @@
  * SPEC_FILE has one account per line, tab-separated:
  *   group <TAB> title <TAB> user <TAB> password <TAB> notes
  * Trailing fields may be omitted, empty fields are left unset.
+ * A spec whose first line is a header starting with "# uuid<TAB>" has each account's
+ * UUID (32 hexadecimal digits) in a first column, so that databases can share accounts:
+ *   uuid <TAB> group <TAB> title <TAB> user <TAB> password <TAB> notes
+ * Without it, each account gets a new UUID.
  * In a field, \n, \r, \t and \\ stand for a line feed, carriage return, tab and backslash.
  * Blank lines and lines starting with '#' are ignored.
  *
@@ -83,15 +87,23 @@ int main(int argc, char *argv[])
     }
 
     static const uint8_t FIELDS[] = {FT_GROUP, FT_TITLE, FT_USER, FT_PASSWORD, FT_NOTES};
+    static const uint8_t UUID_FIELDS[] = {FT_UUID, FT_GROUP, FT_TITLE, FT_USER, FT_PASSWORD, FT_NOTES};
+    const uint8_t *fields = FIELDS;
+    size_t field_count = sizeof(FIELDS);
     std::string line;
-    while (std::getline(spec, line))
+    for (bool first = true; std::getline(spec, line); first = false)
     {
+        if (first && line.rfind("# uuid\t", 0) == 0)
+        {
+            fields = UUID_FIELDS;
+            field_count = sizeof(UUID_FIELDS);
+        }
         if (line.empty() || line[0] == '#') continue;
         std::vector<std::string> values = Split(line, '\t');
         AccountRecord rec;
-        for (size_t i = 0; i < values.size() && i < sizeof(FIELDS); ++i)
+        for (size_t i = 0; i < values.size() && i < field_count; ++i)
         {
-            rec.SetField(FIELDS[i], Unescape(values[i]).c_str());
+            rec.SetField(fields[i], Unescape(values[i]).c_str());
         }
         db.Records().Save(rec);
     }

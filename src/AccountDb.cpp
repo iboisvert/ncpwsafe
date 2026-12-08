@@ -1,5 +1,7 @@
 /* Copyright 2023 Ian Boisvert */
 #include "AccountDb.h"
+
+#include <algorithm>
 #include "Filesystem.h"
 #include "Utils.h"
 
@@ -29,6 +31,26 @@ bool AccountDb::ReadDb(int *rc)
         {
             records_.Save(AccountRecord::FromPwsDbRecord(prec));
             prec = prec->next;
+        }
+    }
+    return status;
+}
+
+bool AccountDb::ReadRecords(const std::string &pathname, const std::string &password,
+                            std::vector<AccountRecord> &records, int *rc)
+{
+    PwsDbRecord *precords = nullptr;
+    bool status = pws_db_read(pathname.c_str(), password.c_str(), &precords, rc);
+    if (status)
+    {
+        std::unique_ptr<PwsDbRecord, decltype(&pws_free_db_records)> guard{precords, pws_free_db_records};
+        // Growing the vector would copy the records (AccountRecord has no move constructor),
+        // and leave the old copies unwiped
+        const int count = pws_db_record_count(precords);
+        records.reserve(records.size() + static_cast<size_t>(std::max(count, 0)));
+        for (const PwsDbRecord *prec = precords; prec; prec = prec->next)
+        {
+            records.push_back(AccountRecord::FromPwsDbRecord(prec));
         }
     }
     return status;

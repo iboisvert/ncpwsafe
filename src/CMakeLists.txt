@@ -17,6 +17,8 @@ list(APPEND SRC
     GeneratePasswordCommand.cpp
     GenerateTestDbCommand.cpp
     HelpWin.cpp
+    Merge.cpp
+    MergeDbCommand.cpp
     MessageBox.cpp
     PasswordPrompt.cpp
     Policy.cpp

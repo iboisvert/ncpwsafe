@@ -151,6 +151,9 @@ test/e2e/
     control-chars.tsv  an account with a control character in its title
     roundtrip.tsv    accounts with line breaks, tabs and trailing spaces in their values,
                      and notes longer than the notes field
+    merge-base.tsv   for cli.merge_db: a database, and two copies of it edited apart,
+    merge-lhs.tsv    which share their accounts' UUIDs
+    merge-rhs.tsv
   cli/test_*.py      CLI tests
   tui/test_*.py      TUI tests
 ```
@@ -159,7 +162,11 @@ test/e2e/
 
 Test databases aren't committed. Each test builds the one it needs with
 `e2e-mkdb`, from a tab-separated spec in `fixtures/` (group, title, user,
-password, notes, one account per line). In a field, `\n`, `\r`, `\t` and
+password, notes, one account per line). A spec whose first line starts with
+`# uuid` and a tab has each account's UUID in a first column, so that several
+databases can share accounts, as the copies merged by `cli.merge_db` do;
+otherwise each account gets a new UUID. `make_db()` also takes the `Path` of a
+spec, for a test that writes a variant of a fixture. In a field, `\n`, `\r`, `\t` and
 `\\` stand for a line feed, carriage return, tab and backslash; `read_spec()`
 in `e2elib.py` reads them the same way. `e2e-mkdb` writes the file with
 libpwsafe, the same code ncpwsafe uses, and it works in Release builds,
