@@ -43,9 +43,9 @@ jobs:
       uses: actions/cache/restore@v4
       with:
         path: ${{ github.workspace }}\vcpkg-binary-cache
-        key: ${{ env.VCPKG_CACHE_PREFIX }}${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**', 'triplets/**') }}-${{ github.run_id }}
+        key: ${{ env.VCPKG_CACHE_PREFIX }}${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg/**') }}-${{ github.run_id }}
         restore-keys: |
-          ${{ env.VCPKG_CACHE_PREFIX }}${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**', 'triplets/**') }}-
+          ${{ env.VCPKG_CACHE_PREFIX }}${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg/**') }}-
           ${{ env.VCPKG_CACHE_PREFIX }}
 
     - name: Create vcpkg binary cache directory

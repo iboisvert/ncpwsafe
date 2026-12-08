@@ -1251,8 +1251,9 @@ The original musl plan follows, for reference.
 ### 5.6 Windows build
 
 - Switch the release build to the static CRT (`x64-windows-static`, release only, as an overlay
-  triplet like `triplets/x64-windows-static-md-release.cmake`), so the Visual C++ Redistributable
-  isn't needed. Set `CMAKE_MSVC_RUNTIME_LIBRARY` to match in `cmake/toolchain-windows-msvc.cmake`.
+  triplet like `vcpkg/triplets/x64-windows-static-md-release.cmake`), so the Visual C++
+  Redistributable isn't needed. Set `CMAKE_MSVC_RUNTIME_LIBRARY` to match in
+  `cmake/toolchain-windows-msvc.cmake`.
 - Code signing: an unsigned executable gets SmartScreen warnings. Leave it unsigned at first and say
   so in the release notes; consider signing later (Q10).
 
