@@ -8,7 +8,7 @@
 #   default) it builds, tests and packages, and the packages are kept as the run's
 #   artifacts, but no release is created. A release is only ever created from a tag.
 #
-# See docs/dev-plan.md §6.
+# See docs/dev-plan.md §5.
 name: Release
 
 on:

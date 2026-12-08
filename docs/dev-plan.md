@@ -1,6 +1,6 @@
 # ncpwsafe development plan
 
-This plan covers five features, plus the project's other planned work:
+This plan covers six features, plus the project's other planned work:
 
 1. [Password templates](#1-password-templates): named, reusable password generation settings.
 2. [UI brush-up](#2-ui-brush-up): visual grouping, highlighting, and navigation improvements.
@@ -10,11 +10,13 @@ This plan covers five features, plus the project's other planned work:
    library, replacing Password Safe V2 as the data store, with import from V1/V2 files.
 5. [Product releases](#5-product-releases): versioned Linux and Windows executables, with the man
    page, published to GitHub releases from version tags.
-6. [Other work](#6-other-work): known bugs, features, and backlog items that aren't part of the
+6. [Merge databases](#6-merge-databases): a command-line command that merges two edited copies
+   of a database with the copy they came from, account by account and field by field.
+7. [Other work](#7-other-work): known bugs, features, and backlog items that aren't part of the
    features above. This replaces the old `TODO.md`.
 
 Each feature section describes the current state, the proposed design, and the work broken into
-milestones that can be merged on their own. [Open questions](#7-open-questions) at the end
+milestones that can be merged on their own. [Open questions](#8-open-questions) at the end
 need a decision before or during implementation. Known bugs are
 GitHub issues labelled `bug` (see "Plans and bugs" in [`AGENTS.md`](../AGENTS.md)).
 
@@ -1065,7 +1067,7 @@ ASan and UBSan.
   found by `ncpw_file_is_ncpwsafe()`, then by trying libpwsafe.
 - **V1/V2 files** open read-only, with a message offering to import them (§4.8). ncpwsafe no longer
   writes V1/V2 files.
-- **Create a new database** (an item in §6.2): the TUI offers it when the database in the prefs or
+- **Create a new database** (an item in §7.2): the TUI offers it when the database in the prefs or
   on the command line doesn't exist, asking for the password twice; the CLI gets `--create-db`.
 - **`--change-password`** works on new-format files only; for a V1/V2 file it says to import it
   first. **`--export-db`** reads both. **`--test-db`** and the `e2e-mkdb` test helper write the new
@@ -1325,12 +1327,246 @@ page can see what ncpwsafe looks like before downloading it:
 
 ---
 
-## 6. Other work
+## 6. Merge databases
+
+Copies of one database edited apart, on a laptop and a phone for example, can't be brought back
+together today except by hand. Add a command-line-only command that merges two edited copies with the
+copy they both came from, as a source control tool's three-way merge does, but per account and per
+field.
+
+### 6.1 Current state
+
+There's no merge: `--export-db` writes a CSV file, and nothing reads one back. Bringing two copies
+together means comparing them by eye in the TUI and retyping the changes into one of them.
+
+### 6.2 Command line
+
+```
+--merge-db --base=FILE --lhs=FILE --rhs=FILE {-o FILE | --out=FILE} [--force] [--password-file=FILE]
+
+--base=FILE       The database both copies were made from
+--lhs=FILE        One edited copy
+--rhs=FILE        The other edited copy
+-o,--out=FILE     The merged database to write
+--force           Overwrite the output database if it exists
+```
+
+All four files are required, and the command has no user interface. The output is given with the
+short `-o FILE` or the long `--out=FILE`, as for `--export-db`. `--force` is always required when the
+output file exists, whatever the file is: without it, an existing output file is an error and
+nothing is read.
+
+The output may be the same file as an input: `--out=laptop.dat --force` merges into the lhs copy, and
+`--out=accounts.dat --force` into base. That's safe because the three inputs are read whole, and the
+merge done, before anything is written, and `pws_db_write()` writes a temporary file in the same
+directory that replaces the output only once the whole write succeeds. A conflict or any other error
+leaves the file as it was. The output exists in that case, so it needs `--force` like any other. The
+inputs may also name the same file as each other, though that's of little use.
+
+### 6.3 Matching accounts
+
+Accounts are matched by UUID only. Two accounts are the same account when they have the same UUID,
+whatever their group and title; accounts with the same name and different UUIDs are different
+accounts. So merging only works on copies of one V2 database, which share its UUIDs.
+
+### 6.4 Merge rules
+
+For each UUID in any of the three files:
+
+| In base | In lhs | In rhs | Result |
+|---|---|---|---|
+| yes | yes | yes | Merged field by field, below |
+| yes | yes | no | Deleted in rhs, if lhs didn't change it; if lhs changed it, a conflict |
+| yes | no | yes | Deleted in lhs, if rhs didn't change it; if rhs changed it, a conflict |
+| yes | no | no | Deleted in both |
+| no | yes | no | Added in lhs: copied |
+| no | no | yes | Added in rhs: copied |
+| no | yes | yes | Added in both: copied once if the two are the same, field for field; otherwise a conflict |
+
+"Changed" means that any field differs from base. Field by field, for each field of the account
+except the UUID:
+
+| lhs | rhs | Result |
+|---|---|---|
+| same as base | same as base | base's value |
+| changed | same as base | lhs's value |
+| same as base | changed | rhs's value |
+| changed | changed, to the same value | that value, reported as from both |
+| changed | changed, to different values | a conflict |
+
+- A missing field and an empty field are the same value, so a field that one copy wrote empty and
+  another left out isn't a change. Otherwise values are compared byte for byte: no case folding, no
+  trimming, line breaks in notes as stored.
+- Group and title are fields like the others: renaming an account in one copy and changing its
+  password in the other merges both changes. Moving an account to another group is a change of its
+  group.
+- The database password is merged the same way, as if it were one more field: the output gets
+  base's password, unless one copy changed it, in which case it gets that copy's. Both copies
+  changing it to different passwords is a conflict.
+- The output has base's accounts in base's order, then the accounts added in lhs, then those added
+  in rhs, each in its file's order.
+
+Conflicts are errors. A conflict stops the merge: nothing is written, and the command exits with
+status 2 (other errors exit 1, as now). The merge still runs to the end, so that every conflict is
+reported at once, not one per run.
+
+### 6.5 Passwords
+
+There are three databases to open and a fourth to write, and a password is never taken
+as an option value.
+
+- On a terminal, the command prompts for base's password, then tries it on lhs and rhs, and prompts
+  for a copy only if that password doesn't open it (`Password for laptop.dat:`). Usually the copies
+  share the password and there's one prompt.
+- With `--password-file`, that password is tried on all three. A copy it doesn't open is prompted for
+  on the terminal; without a terminal, the command fails, naming the file.
+- The output's password is the merged database password above, so the output needs no prompt of its
+  own.
+
+### 6.6 Report
+
+On success, a summary goes to stdout: the accounts added, changed and deleted, with
+the copy each change came from, and the number of accounts left as they were in base. Each list is
+sorted by group and title, as in the accounts list, and names accounts by `GROUP/TITLE` as they are
+in the output (in base, for a deleted account). It never shows a field's value, only field names and
+account names.
+
+```
+Merged accounts.dat (base), laptop.dat (lhs) and phone.dat (rhs)
+into merged.dat: 16 accounts
+
+Added
+  + Streaming/Netflix         rhs
+  + Travel/Car rental         lhs
+Changed
+  ~ Banking/Chequing          Password (rhs)
+  ~ Banking/Savings           Password (lhs, rhs, same change)
+  ~ Email/Work mail           User (lhs), Notes (rhs)
+  ~ Work/CI server            Title (lhs, was Build server)
+Deleted
+  - Travel/Hotel rewards      rhs
+Unchanged from base
+    10 accounts
+```
+
+- A section with nothing in it is left out. When nothing changed at all, the report says so:
+  `No changes: merged.dat is a copy of accounts.dat (15 accounts)`.
+- A change of the database password is a line of its own under Changed: `~ Database password (rhs)`.
+- Field names are the ones the account details dialog uses (Group, Title, User, Password, URL, Email,
+  Notes). A field ncpwsafe has no name for is shown by its type number (`Field 0x65`).
+- **Warnings** go to stderr after the report, and don't change the exit status. The merge can give
+  two accounts with different UUIDs the same group and title, when both copies added a `Netflix`
+  account separately for example:
+
+  ```
+  Warning: 2 accounts are named Streaming/Netflix, added in lhs and in rhs.
+  Open merged.dat and rename or delete one of them.
+  ```
+
+### 6.7 Errors
+
+On any error nothing is written, and the message, on stderr, says what was wrong and what
+to do about it, as far as the command can tell. Conflicts are listed together, with the file names,
+not lhs and rhs:
+
+```
+ncpwsafe: 4 conflicts, merged.dat was not written
+
+  Banking/Chequing
+    Password      changed in laptop.dat and in phone.dat, to different values
+  Email/Work mail
+    deleted in phone.dat, but changed in laptop.dat (User)
+  Streaming/Netflix (UUID 0123456789ABCDEF0123456789ABCDEF)
+    added in laptop.dat and in phone.dat, with different Password, URL
+  Database password
+    changed in laptop.dat and in phone.dat, to different passwords
+
+To resolve a conflict, open laptop.dat or phone.dat in ncpwsafe and change the account
+in one of them back to what it is in accounts.dat, or to what it is in the other copy,
+then merge again. Change a database password with --change-password.
+```
+
+- An account in a conflict is named by its group and title in base, or in lhs when it isn't in base.
+  The UUID is added when that name isn't unique in the file it comes from, so the account can be
+  found.
+- The other errors, each with its fix:
+
+| Error | Message says |
+|---|---|
+| An option missing | which ones: `--merge-db needs --base, --lhs, --rhs and -o; --rhs is missing` |
+| The output exists, without `--force` | `merged.dat exists: pass --force to overwrite it` |
+| A file missing, unreadable or not a Password Safe database | the file and the reason, as opening a database does now |
+| An incorrect password | the file, and that the password is wrong for it |
+| A file with accounts without a UUID (Password Safe V1) | that merging needs copies of one V2 database: open the original in ncpwsafe and save it with `^S`, which converts it to V2, then make the copies from it |
+| Two accounts with the same UUID in one file | the file, the UUID and both accounts' names |
+| lhs or rhs has no UUID in common with base | that it doesn't look like a copy of base, and to check the file names: two unrelated databases would merge into a union of everything, which is never what was meant |
+| The output can't be written | the file and the reason, as `--export-db` does |
+
+### 6.8 Memory
+
+Three databases' passwords and records are in memory at once, plus the merged records. All
+of them are wiped (`AccountDb::Wipe()`) on every way out of the command, errors and conflicts
+included. The merged records share no storage with the inputs, so each copy is wiped on its own.
+
+### 6.9 Code structure
+
+- `src/Merge.{h,cpp}`: `MergeResult Merge(const AccountRecords &base, const AccountRecords &lhs, const AccountRecords &rhs)`,
+  a pure function with no I/O. `MergeResult` holds the merged records, the source of each account and
+  each changed field (base, lhs, rhs or both), the deleted accounts and the conflicts. The database
+  password is merged by a small function of its own next to it.
+- `MergeDbCommand`: opens the three databases, with the password rule above, calls `Merge()`, checks
+  for conflicts, writes the output and prints the report. `FormatReport(const MergeResult &)` and
+  `FormatConflicts(...)` return strings, so they can be unit-tested.
+- `ReadDbPassword()` reads one password today; the merge needs the try-then-prompt rule for several
+  files. The prompt goes through a function the tests can replace, as in X1.
+- `main.cpp`: the usual `options[]`, `ParseArgs`, `ValidateArgs`, `Usage`, `InputProgArgs`,
+  `ProgArgs` and `DEFAULT_*` changes, for `--merge-db`, `--base`, `--lhs` and `--rhs` (`-o`/`--out`
+  and `--force` exist already). `man/ncpwsafe.1.in`: the command, its options, the matching rule, the
+  report, conflicts and exit status 2 under EXIT STATUS. `cli.man_page` fails until the options are
+  documented.
+- `ResultCode`: a new `RC_ERR_MERGE_CONFLICT`, which `main()` turns into exit status 2.
+
+### 6.10 Testing
+
+- Unit (`Merge-tests.cpp`): every row of both tables in §6.4; a missing field against an empty one;
+  one account taking fields from both copies; a rename in one copy with a password change in the
+  other; the database password rules; output order; several conflicts reported in one result; two
+  merged accounts with the same name (the warning). `FormatReport()` and `FormatConflicts()` against
+  the examples above, including the empty sections and the no-change case.
+- CLI (`cli.merge_db`): a merge with an addition, a change and a deletion from each side, checked
+  with `--export-db`; the report on stdout; a conflict exits 2 and leaves no output file; an existing
+  output without `--force`; `--out` naming the lhs copy and `-o` naming base, with `--force`, and a conflict that leaves
+  that input unchanged; a missing option; a
+  copy with a different password, answered at a prompt (`start_on_terminal()`, skipped on Windows)
+  and, without a terminal, the failure naming the file.
+- The tests need three databases that share UUIDs. `e2e-mkdb` gives every account a new UUID
+  today: let a fixture start with a `uuid` column (a header line `# uuid<TAB>group<TAB>title...`
+  saying so), so `merge-base.tsv`, `merge-lhs.tsv` and `merge-rhs.tsv` can list the same accounts.
+
+### 6.11 With the new format
+
+Under D2 the merge carries over on `AccountRecords`, with these differences: the `template` column
+is merged as a field; the timestamps (`created_at`, `modified_at`, `password_modified_at`) aren't,
+or every account changed in both copies would conflict on them, so the output takes `created_at`
+from base and the others from the copy whose change it took (the later of the two when fields came
+from both). `entry_fields` rows are merged as fields keyed by their type.
+
+### 6.12 Milestones
+
+| # | Milestone | Depends on |
+|---|---|---|
+| M1 | `Merge`, `MergeDbCommand`, the options, the report, the error messages, man page and tests, as above. | — |
+
+M1 needs nothing from the new format (§4); §6.11 says how D2 changes it.
+
+---
+
+## 7. Other work
 
 Items from the old `TODO.md` that the features above don't cover. Items they do cover are listed
-in §6.4.
+in §7.4.
 
-### 6.1 Bugs
+### 7.1 Bugs
 
 - Crash if the terminal doesn't support UTF-8. Probably fixed by #11, which links the wide-character
   ncurses libraries and sets a UTF-8 `LC_CTYPE` (falling back to `C.UTF-8`) when the user's locale
@@ -1340,7 +1576,7 @@ in §6.4.
 - Other known bugs are GitHub issues labelled `bug` (see "Plans and bugs" in [`AGENTS.md`](../AGENTS.md)). The bugs found
   while writing the end-to-end tests were fixed in #11.
 
-### 6.2 Features
+### 7.2 Features
 
 - ~~Create a new database.~~ Part of the new format (§4.7, D2).
 - ~~Product releases.~~ Now a feature of its own (§5).
@@ -1453,13 +1689,13 @@ iterates `AccountRecords` and writes the matches, so no second copy of the passw
 X1 needs nothing from the new format. The selection works on `AccountRecords`, so D2 carries it over
 without change.
 
-### 6.3 Backlog
+### 7.3 Backlog
 
 - Move strings to a string resource file for i18n.
   - Check the library used by pwsafe-cli.
 - YubiKey support. The new format's key slots (§4.4) leave room for it.
 
-### 6.4 Covered by this plan
+### 7.4 Covered by this plan
 
 | Old `TODO.md` item | Where |
 |---|---|
@@ -1471,7 +1707,7 @@ without change.
 
 "Colors", "Improve command bar", "F1 Help" and "Display user name in account list" were done in #12.
 
-## 7. Open questions
+## 8. Open questions
 
 - ~~**Q1. Several databases.**~~ Settled: templates belong to the user, defined by hand in the
   configuration files, and each account names its template in the new format's `template` column (§1.4, §4.5).
@@ -1505,7 +1741,7 @@ without change.
   It needs a certificate (a yearly cost, or a free signing service for open-source projects such as
   SignPath) and a secret in the workflow. Unsigned is fine for the first releases (§5.6).
 
-## 8. Suggested order
+## 9. Suggested order
 
 1. **D1 → D4** (new format, library, import): the data store everything else builds on.
 2. **C1**, **P2 → P4** (configuration files, templates and CLI): the CLI half of templates without UI
@@ -1513,4 +1749,5 @@ without change.
 3. **U-11** (message boxes) and the rest of **U-6** (help scrolling, navigation keys).
 4. **P5, P6**: the template picker and account links, built on the theme.
 5. **U-7/U-8** (search and navigation), then the remaining U items, S2, S3, S4 and D5.
-6. **X1** (export selected accounts) can be done at any point: it doesn't depend on the other work.
+6. **X1** (export selected accounts) and **M1** (merge databases, §6) can be done at any point:
+   they don't depend on the other work.

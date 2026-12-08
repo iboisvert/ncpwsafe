@@ -3,7 +3,7 @@
 A release is made by pushing a version tag. The `Release` workflow
 ([`.github/workflows/release.yml`](../.github/workflows/release.yml)) builds, tests and packages
 ncpwsafe for Linux and Windows, and creates a **draft** GitHub release. The draft is then edited and
-published. The design is in [`dev-plan.md`](dev-plan.md) §6.
+published. The design is in [`dev-plan.md`](dev-plan.md) §5.
 
 ## Steps
 
