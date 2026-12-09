@@ -1,20 +1,27 @@
 #!/usr/bin/env python3
-"""Take the README screenshots (docs/images/*.png) again, e.g. after a UI change.
+"""Take the README screenshots (docs/images/<platform>/*.png) again, e.g. after a UI change.
 
-    python3 docs/images/make-screenshots.py [--build build]
+    python3 docs/images/make-screenshots.py [--build build] [--out DIR]
 
 Opens the made-up database of test/e2e/fixtures/screenshot.tsv in ncpwsafe inside a
 private tmux server (as the TUI tests do, see test/e2e/tmuxdriver.py), sized 100x30,
-with the default theme in colour, and saves:
+with the default theme in colour, and saves, in docs/images/linux on Linux and
+docs/images/windows on Windows:
 
   accounts-list.png  The accounts list: groups, one collapsed, an account selected
   edit-account.png   The account details dialog over the list, the password masked
                      and notes of more than one line
 
 Each screen is captured with its colours (tmux capture-pane -e), written as HTML
-and rendered to PNG by headless Chrome or Chromium, then cropped and compressed
-with ImageMagick. Needs a build (e2e-mkdb and ncpwsafe), tmux, Chrome or Chromium,
-ImageMagick and the DejaVu Sans Mono font (another monospace font is used without it).
+and rendered to PNG by headless Chrome or Chromium (or Edge on Windows), then cropped
+and compressed with ImageMagick. The terminal is drawn as the platform's usual one:
+the Tango colours and DejaVu Sans Mono on Linux, Windows Terminal's Campbell colours
+and Cascadia Mono (or Consolas) on Windows.
+
+Needs a build with the tests (e2e-mkdb and ncpwsafe), tmux (on Windows, MSYS2's tmux,
+as for the TUI tests), Chrome or Chromium, ImageMagick, and the platform's font (another
+monospace font is used without it). The Screenshots workflow
+(.github/workflows/screenshots.yml) takes them on both platforms.
 Never point it at a real database.
 """
 
@@ -34,16 +41,30 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(REPO / "test" / "e2e"))
 from tmuxdriver import TmuxApp  # noqa: E402
 
+IS_WINDOWS = sys.platform == "win32"
+PLATFORM = "windows" if IS_WINDOWS else "linux"
+EXE = ".exe" if IS_WINDOWS else ""
+
 FIXTURE = REPO / "test" / "e2e" / "fixtures" / "screenshot.tsv"
 PASSWORD = (REPO / "test" / "e2e" / "fixtures" / "small.pw").read_text(encoding="utf-8").splitlines()[0]
 COLS, ROWS = 100, 30
 
-# The terminal's colours (Tango, on a dark background)
-DEFAULT_FG, DEFAULT_BG = "#d3d7cf", "#1e1e1e"
-PALETTE = ["#2e3436", "#cc0000", "#4e9a06", "#c4a000", "#3465a4", "#75507b", "#06989a", "#d3d7cf"]
+# The terminal's colours, on a dark background: the 8 basic colours, then their bright
+# versions. ncurses' Windows console driver draws bold as the bright colours
+if IS_WINDOWS:
+    # Windows Terminal's default scheme, Campbell
+    DEFAULT_FG, DEFAULT_BG = "#cccccc", "#0c0c0c"
+    PALETTE = ["#0c0c0c", "#c50f1f", "#13a10e", "#c19c00", "#0037da", "#881798", "#3a96dd", "#cccccc",
+               "#767676", "#e74856", "#16c60c", "#f9f1a5", "#3b78ff", "#b4009e", "#61d6d6", "#f2f2f2"]
+    FONT = '"Cascadia Mono", Consolas, monospace'
+else:
+    # Tango, the GNOME Terminal scheme
+    DEFAULT_FG, DEFAULT_BG = "#d3d7cf", "#1e1e1e"
+    PALETTE = ["#2e3436", "#cc0000", "#4e9a06", "#c4a000", "#3465a4", "#75507b", "#06989a", "#d3d7cf",
+               "#555753", "#ef2929", "#8ae234", "#fce94f", "#729fcf", "#ad7fa8", "#34e2e2", "#eeeeec"]
+    FONT = '"DejaVu Sans Mono", "Liberation Mono", monospace'
 # Around the terminal, cropped away afterwards; a colour the screen never uses
 PAGE_BG = "#ff00ff"
-FONT = '"DejaVu Sans Mono", "Liberation Mono", monospace'
 
 SGR = re.compile(r"\x1b\[([0-9;:]*)m")
 OTHER_ESC = re.compile(r"\x1b[^\[]|\x1b\[[0-9;?]*[A-Za-ln-z]|[\x0e\x0f]")
@@ -88,24 +109,32 @@ class Style:
             elif 30 <= c <= 37:
                 self.fg = PALETTE[c - 30]
             elif 90 <= c <= 97:
-                self.fg = PALETTE[c - 90]
+                self.fg = PALETTE[c - 90 + 8]
             elif c == 39:
                 self.fg = None
             elif 40 <= c <= 47:
                 self.bg = PALETTE[c - 40]
             elif 100 <= c <= 107:
-                self.bg = PALETTE[c - 100]
+                self.bg = PALETTE[c - 100 + 8]
             elif c == 49:
                 self.bg = None
             elif c in (38, 48) and i + 2 < len(codes) and codes[i + 1] == 5:
-                # 256 colours: only the basic 8 are used (see Theme), map the rest to them
-                colour = PALETTE[codes[i + 2] % 8]
-                if c == 38:
-                    self.fg = colour
-                else:
-                    self.bg = colour
+                # 256 colours: only the basic 8 and their bright versions are used (see Theme),
+                # map the rest to them
+                n = codes[i + 2]
+                self.set_colour(c, PALETTE[n] if n < 16 else PALETTE[n % 8])
                 i += 2
+            elif c in (38, 48) and i + 4 < len(codes) and codes[i + 1] == 2:
+                # Direct colour, which the pseudo console on Windows may send
+                self.set_colour(c, "#" + "".join(f"{v & 0xff:02x}" for v in codes[i + 2:i + 5]))
+                i += 4
             i += 1
+
+    def set_colour(self, code, colour):
+        if code == 38:
+            self.fg = colour
+        else:
+            self.bg = colour
 
     def css(self):
         fg, bg = self.fg or DEFAULT_FG, self.bg or DEFAULT_BG
@@ -157,18 +186,39 @@ pre {{ display: inline-block; margin: 0; padding: 10px 12px; background: {DEFAUL
 """
 
 
-def find_program(*names):
+def find_program(*names, paths=()):
+    """The first of the programs on the PATH, or else the first of the paths that exists."""
     for name in names:
         path = shutil.which(name)
         if path:
             return path
+    for path in paths:
+        if Path(path).is_file():
+            return str(path)
     sys.exit(f"Needs one of: {', '.join(names)}")
+
+
+def find_browser():
+    paths = []
+    if IS_WINDOWS:
+        # Chrome and Edge aren't on the PATH on Windows. Edge, which every Windows has,
+        # renders the page as Chrome does
+        for root in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)"),
+                     os.environ.get("LOCALAPPDATA")):
+            if root:
+                paths.append(Path(root) / "Google" / "Chrome" / "Application" / "chrome.exe")
+        for root in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles")):
+            if root:
+                paths.append(Path(root) / "Microsoft" / "Edge" / "Application" / "msedge.exe")
+    return find_program("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome",
+                        paths=paths)
 
 
 def render(page, png, tmp):
     """Render an HTML page to a cropped, compressed PNG."""
-    chrome = find_program("google-chrome", "google-chrome-stable", "chromium", "chromium-browser")
-    magick = shutil.which("magick") or find_program("convert")
+    chrome = find_browser()
+    # Not convert on Windows, where convert.exe is the system's FAT to NTFS converter
+    magick = find_program("magick") if IS_WINDOWS else shutil.which("magick") or find_program("convert")
     page_file = tmp / (png.stem + ".html")
     page_file.write_text(page, encoding="utf-8")
     raw = tmp / (png.stem + "-raw.png")
@@ -181,7 +231,8 @@ def render(page, png, tmp):
     subprocess.run([magick, str(raw), "-fuzz", "1%", "-trim", "+repage", "-strip",
                     "-define", "png:compression-level=9", "-define", "png:compression-filter=5",
                     str(png)], check=True)
-    print(f"Wrote {png.relative_to(REPO)} ({png.stat().st_size // 1024} KiB)")
+    shown = png.relative_to(REPO) if png.resolve().is_relative_to(REPO) else png
+    print(f"Wrote {shown} ({png.stat().st_size // 1024} KiB)")
 
 
 def select_heading(app, group):
@@ -206,21 +257,34 @@ def select_account(app, title):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--build", type=Path, default=REPO / "build", help="the build directory (default build)")
-    parser.add_argument("--out", type=Path, default=REPO / "docs" / "images", help="where to write the PNGs")
+    parser.add_argument("--out", type=Path, default=REPO / "docs" / "images" / PLATFORM,
+                        help=f"where to write the PNGs (default docs/images/{PLATFORM})")
     args = parser.parse_args()
-    ncpwsafe = args.build / "bin" / "ncpwsafe"
-    mkdb = args.build / "test" / "e2e" / "e2e-mkdb"
+    ncpwsafe = args.build / "bin" / f"ncpwsafe{EXE}"
+    mkdb = args.build / "test" / "e2e" / f"e2e-mkdb{EXE}"
     for path in (ncpwsafe, mkdb):
         if not path.exists():
             sys.exit(f"{path} not found: build first, with the tests (BUILD_TESTING)")
-    tmux = find_program("tmux")
+    # On Windows, MSYS2's tmux, which hosts the native ncpwsafe.exe (see tmuxdriver)
+    tmux = find_program("tmux", paths=[r"C:\msys64\usr\bin\tmux.exe"] if IS_WINDOWS else [])
     args.out.mkdir(parents=True, exist_ok=True)
 
-    with tempfile.TemporaryDirectory(prefix="ncpwsafe-screenshots-") as tmp_name:
-        tmp = Path(tmp_name)
+    # Under a short directory on Windows, as for the TUI tests (see e2elib), so that
+    # MSYS2's tools get short paths without spaces
+    tmp_root = Path(Path(tempfile.gettempdir()).anchor) / "ncpwsafe-screenshots" if IS_WINDOWS else None
+    if tmp_root:
+        tmp_root.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="ncpwsafe-screenshots-", dir=tmp_root,
+                                     ignore_cleanup_errors=True) as tmp_name:
+        tmp = Path(tmp_name).resolve()
         # A home of its own: no preferences, default theme; colour on
         env = {k: v for k, v in os.environ.items() if k not in ("NO_COLOR", "TMUX")}
         env.update(HOME=str(tmp), LANG="C.UTF-8", LC_ALL="C.UTF-8")
+        if IS_WINDOWS:
+            # ncpwsafe keeps its preferences under %APPDATA% on Windows
+            appdata = tmp / "AppData" / "Roaming"
+            appdata.mkdir(parents=True)
+            env.update(USERPROFILE=str(tmp), APPDATA=str(appdata), LOCALAPPDATA=str(tmp / "AppData" / "Local"))
         db, pw = tmp / "accounts.dat", tmp / "accounts.pw"
         pw.write_text(PASSWORD + "\n", encoding="utf-8")
         subprocess.run([str(mkdb), str(db), str(pw), str(FIXTURE)], check=True, env=env)
@@ -248,4 +312,7 @@ def main():
 
 
 if __name__ == "__main__":
+    if IS_WINDOWS and not sys.flags.utf8_mode:
+        # Read tmux's output as UTF-8, not in the ANSI code page, as the TUI tests do (-X utf8)
+        sys.exit(subprocess.run([sys.executable, "-X", "utf8", *sys.argv]).returncode)
     main()

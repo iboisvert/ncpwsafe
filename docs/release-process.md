@@ -52,7 +52,9 @@ Each step below has a command and a check that it worked, so a person or an agen
   Check: prints `X.Y.Z`.
 - [ ] Update the man page (`man/ncpwsafe.1.in`) for every option, key, preference, environment
   variable and exit status that changed since the last release.
-- [ ] Retake the README screenshots if the UI changed: `python3 docs/images/make-screenshots.py`
+- [ ] Retake the README screenshots if the UI changed: run the `Screenshots` workflow on the branch,
+  `gh workflow run screenshots.yml --ref <branch> -f commit=true`, which takes the Linux and Windows
+  screenshots and commits them; or `python3 docs/images/make-screenshots.py` on each platform
   (needs tmux, Chrome or Chromium and ImageMagick).
 - [ ] Commit, push the branch, open a pull request, and merge it once CI passes.
 

@@ -1,0 +1,164 @@
+# Takes the README screenshots (docs/images/make-screenshots.py) on Linux and Windows.
+#
+# Run it from the Actions tab (or `gh workflow run screenshots.yml --ref <branch>`) after a
+# UI change: the screenshots are uploaded as the run's artifacts and, with "commit" set, are
+# committed to the branch (never to main). Pull requests that change how the screenshots are
+# taken run it too, and only upload them.
+name: Screenshots
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit the screenshots to the branch (not main)
+        type: boolean
+        default: false
+  pull_request:
+    branches: [ main ]
+    paths:
+      - .github/workflows/screenshots.yml
+      - docs/images/make-screenshots.py
+      - test/e2e/fixtures/screenshot.tsv
+      - test/e2e/tmuxdriver.py
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux
+    runs-on: ubuntu-latest
+    env:
+      PRESET: x64-linux-gcc-release
+
+    steps:
+    - uses: actions/checkout@v4
+
+    # Google Chrome is on the runner already
+    - name: Set up environment
+      run: |
+        sudo apt-get update -y
+        sudo apt-get install -y pkg-config libncurses-dev libicu-dev libssl-dev libgtest-dev python3 tmux \
+          imagemagick fonts-dejavu-core
+
+    - name: Build
+      run: |
+        cmake --preset=$PRESET -DNCPWSAFE_CLANG_TIDY=OFF
+        cmake --build --preset=$PRESET --target ncpwsafe e2e-mkdb
+
+    - name: Take the screenshots
+      run: python3 docs/images/make-screenshots.py
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: screenshots-linux
+        path: docs/images/linux/*.png
+        if-no-files-found: error
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    env:
+      PRESET: x64-windows-msvc-release
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-binary-cache
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg-binary-cache,readwrite
+
+    steps:
+    - uses: actions/checkout@v4
+
+    # The packages the Build workflow caches for the same preset (see build.yml); restored only,
+    # so this workflow doesn't add cache entries of its own
+    - name: Restore vcpkg binary cache
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ github.workspace }}\vcpkg-binary-cache
+        key: vcpkg-windows-${{ env.PRESET }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg/**') }}-${{ github.run_id }}
+        restore-keys: |
+          vcpkg-windows-${{ env.PRESET }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg/**') }}-
+          vcpkg-windows-${{ env.PRESET }}-
+
+    - name: Create vcpkg binary cache directory
+      shell: pwsh
+      run: New-Item -ItemType Directory -Force "$env:VCPKG_DEFAULT_BINARY_CACHE" | Out-Null
+
+    - name: Set up MSVC developer environment
+      uses: ilammy/msvc-dev-cmd@v1
+      with:
+        arch: x64
+
+    - name: Set up vcpkg
+      shell: pwsh
+      run: |
+        "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" >> $env:GITHUB_ENV
+
+    # MSYS2's tmux hosts the native ncpwsafe.exe through a pseudo console, as for the TUI tests
+    - name: Install tmux
+      uses: msys2/setup-msys2@v2
+      with:
+        release: false
+        update: false
+        install: tmux
+
+    # Chrome and Edge are on the runner already
+    - name: Install ImageMagick
+      shell: pwsh
+      run: |
+        choco install imagemagick --no-progress -y
+        $dir = Get-ChildItem "$env:ProgramFiles" -Directory -Filter "ImageMagick*" | Select-Object -First 1
+        if (-not $dir) { throw "ImageMagick isn't installed" }
+        $dir.FullName >> $env:GITHUB_PATH
+
+    - name: Build
+      run: |
+        cmake --preset=${{ env.PRESET }} -DNCPWSAFE_CLANG_TIDY=OFF
+        cmake --build --preset=${{ env.PRESET }} --target ncpwsafe e2e-mkdb
+
+    - name: Take the screenshots
+      run: python docs/images/make-screenshots.py
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: screenshots-windows
+        path: docs/images/windows/*.png
+        if-no-files-found: error
+
+  commit:
+    name: Commit the screenshots
+    needs: [ linux, windows ]
+    if: github.event_name == 'workflow_dispatch' && inputs.commit && github.ref_name != 'main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.ref_name }}
+
+    - uses: actions/download-artifact@v4
+      with:
+        name: screenshots-linux
+        path: docs/images/linux
+
+    - uses: actions/download-artifact@v4
+      with:
+        name: screenshots-windows
+        path: docs/images/windows
+
+    # A push with the workflow's token doesn't start other workflows, so the Build workflow
+    # doesn't run again for this commit
+    - name: Commit and push
+      run: |
+        git add docs/images/linux docs/images/windows
+        if git diff --cached --quiet; then
+          echo "The screenshots haven't changed"
+          exit 0
+        fi
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git commit -m "Take the README screenshots again"
+        git push

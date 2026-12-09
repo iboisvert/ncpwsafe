@@ -1175,7 +1175,8 @@ R1 to R4 are built, but no release has been made yet: the first is made by pushi
 - Linux: the `x64-linux-gcc-static-release` preset links every dependency except glibc
   statically (§5.5). libpwsafe uses OpenSSL's libcrypto, not nettle as this plan first said:
   ncpwsafe links ncurses, ICU and libcrypto.
-- README screenshots: `docs/images/`, taken with `docs/images/make-screenshots.py` (§5.8).
+- README screenshots: `docs/images/linux/` and `docs/images/windows/`, taken with
+  `docs/images/make-screenshots.py`, on both platforms by the `Screenshots` workflow (§5.8).
 
 ### 5.2 Goals
 
