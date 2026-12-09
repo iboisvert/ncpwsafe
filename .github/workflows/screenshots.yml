@@ -2,8 +2,9 @@
 #
 # Run it from the Actions tab (or `gh workflow run screenshots.yml --ref <branch>`) after a
 # UI change: the screenshots are uploaded as the run's artifacts and, with "commit" set, are
-# committed to the branch (never to main). Pull requests that change how the screenshots are
-# taken run it too, and only upload them.
+# committed to the branch (never to main or a tag), as long as nothing was pushed to it
+# meanwhile. Pull requests that change how the screenshots are taken run it too, and only
+# upload them.
 name: Screenshots
 
 on:
@@ -129,15 +130,27 @@ jobs:
   commit:
     name: Commit the screenshots
     needs: [ linux, windows ]
-    if: github.event_name == 'workflow_dispatch' && inputs.commit && github.ref_name != 'main'
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.commit &&
+      startsWith(github.ref, 'refs/heads/') && github.ref_name != 'main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # To start the Build workflow for the commit
+      actions: write
 
     steps:
     - uses: actions/checkout@v4
       with:
         ref: ${{ github.ref_name }}
+
+    # The screenshots show the code at github.sha: don't commit them over newer code
+    - name: Check that the branch hasn't moved
+      run: |
+        if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
+          echo "::error::${GITHUB_REF_NAME} has moved on since the screenshots were taken, run the workflow again"
+          exit 1
+        fi
 
     - uses: actions/download-artifact@v4
       with:
@@ -149,9 +162,8 @@ jobs:
         name: screenshots-windows
         path: docs/images/windows
 
-    # A push with the workflow's token doesn't start other workflows, so the Build workflow
-    # doesn't run again for this commit
     - name: Commit and push
+      id: push
       run: |
         git add docs/images/linux docs/images/windows
         if git diff --cached --quiet; then
@@ -161,4 +173,13 @@ jobs:
         git config user.name "github-actions[bot]"
         git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
         git commit -m "Take the README screenshots again"
-        git push
+        git push origin "HEAD:${GITHUB_REF_NAME}"
+        echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+    # A push with the workflow's token doesn't start other workflows, so a pull request's
+    # checks wouldn't run for the new commit; starting one by workflow_dispatch is allowed
+    - name: Start the Build workflow
+      if: steps.push.outputs.pushed == 'true'
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: gh workflow run build.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"

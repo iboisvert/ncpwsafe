@@ -1287,7 +1287,8 @@ page can see what ncpwsafe looks like before downloading it:
   `test/e2e/fixtures/screenshot.tsv`, with believable groups and accounts (Banking, Email, Shopping,
   Work) and made-up user names, so the screenshots can be taken again after a UI change.
 - Take them in a common terminal at about 100×30, with the default theme in colour, and crop to the
-  terminal window. Save them as PNG in `docs/images/` (`accounts-list.png`, `edit-account.png`) and
+  terminal window. Save them as PNG in `docs/images/` (`accounts-list.png`, `edit-account.png`; now
+  `docs/images/linux/` and `docs/images/windows/`, taken by the `Screenshots` workflow) and
   keep each file small (optimise with `oxipng` or similar).
 - Give each image alt text that describes what it shows.
 - Retake the screenshots when a UI change makes them out of date. Add a line to `AGENTS.md` next to

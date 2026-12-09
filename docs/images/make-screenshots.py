@@ -18,7 +18,7 @@ and compressed with ImageMagick. The terminal is drawn as the platform's usual o
 the Tango colours and DejaVu Sans Mono on Linux, Windows Terminal's Campbell colours
 and Cascadia Mono (or Consolas) on Windows.
 
-Needs a build with the tests (e2e-mkdb and ncpwsafe), tmux (on Windows, MSYS2's tmux,
+Needs Python 3.10 or later, a build with the tests (e2e-mkdb and ncpwsafe), tmux (on Windows, MSYS2's tmux,
 as for the TUI tests), Chrome or Chromium, ImageMagick, and the platform's font (another
 monospace font is used without it). The Screenshots workflow
 (.github/workflows/screenshots.yml) takes them on both platforms.
@@ -86,7 +86,18 @@ class Style:
         self.bold = self.dim = self.reverse = self.underline = False
 
     def apply(self, params):
-        codes = [int(c) for c in re.split("[;:]", params) if c] or [0]
+        codes = []
+        for group in params.split(";"):
+            if ":" in group:
+                # 38:2:[colour space]:r:g:b or 38:5:n, as one parameter. Leave out the colour
+                # space id of direct colour, so that r, g and b follow 38:2 as with semicolons
+                sub = [int(c) if c else 0 for c in group.split(":")]
+                if len(sub) >= 6 and sub[1] == 2:
+                    sub = sub[:2] + sub[3:6]
+                codes += sub
+            elif group:
+                codes.append(int(group))
+        codes = codes or [0]
         i = 0
         while i < len(codes):
             c = codes[i]
@@ -231,7 +242,7 @@ def render(page, png, tmp):
     subprocess.run([magick, str(raw), "-fuzz", "1%", "-trim", "+repage", "-strip",
                     "-define", "png:compression-level=9", "-define", "png:compression-filter=5",
                     str(png)], check=True)
-    shown = png.relative_to(REPO) if png.resolve().is_relative_to(REPO) else png
+    shown = png.relative_to(REPO) if png.is_relative_to(REPO) else png
     print(f"Wrote {shown} ({png.stat().st_size // 1024} KiB)")
 
 
@@ -260,6 +271,7 @@ def main():
     parser.add_argument("--out", type=Path, default=REPO / "docs" / "images" / PLATFORM,
                         help=f"where to write the PNGs (default docs/images/{PLATFORM})")
     args = parser.parse_args()
+    args.build, args.out = args.build.resolve(), args.out.resolve()
     ncpwsafe = args.build / "bin" / f"ncpwsafe{EXE}"
     mkdb = args.build / "test" / "e2e" / f"e2e-mkdb{EXE}"
     for path in (ncpwsafe, mkdb):
