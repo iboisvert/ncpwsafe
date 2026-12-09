@@ -17,6 +17,13 @@
 #   cppcoreguidelines-avoid-goto                         modal loops leave from inside a switch
 #   clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling
 #                                                        asks for memcpy_s() etc., not in glibc
+#   cert-dcl03-c                                         (misc-static-assert) flags every assert()
+#                                                        with a newer glibc, whose variadic C++
+#                                                        assert() expands to `1 ? 1 : bool(expr)`;
+#                                                        turn it on again when clang-tidy no
+#                                                        longer reports them
+#   bugprone-throwing-static-initialization              the name newer clang-tidy versions give
+#                                                        cert-err58-cpp, also turned off
 #
 # No WarningsAsErrors: the existing findings would fail every build, and libpwsafe, under
 # build/_deps, runs clang-tidy in its build and would read this file too.
@@ -30,6 +37,8 @@ Checks: >
   cppcoreguidelines-*,
   -bugprone-easily-swappable-parameters,
   -bugprone-signed-bitwise,
+  -bugprone-throwing-static-initialization,
+  -cert-dcl03-c,
   -cert-err33-c,
   -cert-err58-cpp,
   -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling,

@@ -199,7 +199,7 @@ DialogResult GeneratePasswordDlg::ProcessInput()
             break;
         }
         case ' ': {
-            m_pwPolicyFlagsIndex = (m_pwPolicyFlagsIndex + 1) % PasswordPolicy::Composition::COUNT;
+            m_pwPolicyFlagsIndex = (m_pwPolicyFlagsIndex + 1) % PasswordPolicy::COMPOSITION_COUNT;
             UpdatePWPolicy();
             UpdatePassword();
             break;
