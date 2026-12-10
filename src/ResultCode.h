@@ -4,6 +4,9 @@
 
 #include "libpwsafe.h"
 
+// Unscoped: the codes extend libpwsafe's PRC_* codes, and they are passed around and
+// compared as ints with them (the int *rc out-parameters, SetResultCode())
+// NOLINTNEXTLINE(cppcoreguidelines-use-enum-class)
 enum ResultCode
 {
     RC_SUCCESS = PRC_SUCCESS,

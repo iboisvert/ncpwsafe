@@ -9,9 +9,15 @@ namespace
 {
 class PrefsTest : public testing::Test
 {
-protected:
     std::filesystem::path dir_;
     std::filesystem::path file_;
+
+protected:
+    /** The preferences file each test reads, in a directory of its own */
+    const std::filesystem::path &File() const
+    {
+        return file_;
+    }
 
     void SetUp() override
     {
@@ -51,7 +57,7 @@ TEST_F(PrefsTest, ReadsOnlyKeysOutsideSections)
         "heading = bold\n"
         "backup-before-save = false\n");
     Prefs prefs;
-    ASSERT_TRUE(prefs.ReadPrefs(file_.string()));
+    ASSERT_TRUE(prefs.ReadPrefs(File().string()));
 
     EXPECT_EQ("2", prefs.Get<std::string>(Prefs::BACKUP_COUNT, ""));
     EXPECT_EQ("10m", prefs.Get<std::string>(Prefs::AUTO_SIGN_OFF, ""));
@@ -72,6 +78,6 @@ TEST_F(PrefsTest, KeysAfterASectionAreInIt)
         "[template.bank]\n"
         "theme = mono\n");
     Prefs prefs;
-    ASSERT_TRUE(prefs.ReadPrefs(file_.string()));
+    ASSERT_TRUE(prefs.ReadPrefs(File().string()));
     EXPECT_FALSE(prefs.HasPref(Prefs::THEME));
 }

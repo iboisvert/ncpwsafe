@@ -4,16 +4,13 @@
 #include "Utils.h"
 
 // Colour pairs. Only the 8 basic colours are used, over the terminal's background
-enum : short
-{
-    PAIR_TITLE = 1,  // White on blue
-    PAIR_CYAN,       // Headings, the selection (in reverse video)
-    PAIR_FOCUS,      // White on blue
-    PAIR_GREEN,      // Secrets, success
-    PAIR_RED,        // Errors
-    PAIR_YELLOW,     // Warnings
-    PAIR_LAST = PAIR_YELLOW,
-};
+constexpr short PAIR_TITLE = 1;   // White on blue
+constexpr short PAIR_CYAN = 2;    // Headings, the selection (in reverse video)
+constexpr short PAIR_FOCUS = 3;   // White on blue
+constexpr short PAIR_GREEN = 4;   // Secrets, success
+constexpr short PAIR_RED = 5;     // Errors
+constexpr short PAIR_YELLOW = 6;  // Warnings
+constexpr short PAIR_LAST = PAIR_YELLOW;
 
 Theme::Mode Theme::SelectMode(bool has_colors, const char *no_color, const std::string &theme_pref)
 {

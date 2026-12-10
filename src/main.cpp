@@ -21,6 +21,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <cwctype>
+#include <exception>
 #include <getopt.h>
 #include <wchar.h>
 #ifdef _WIN32
@@ -242,7 +243,7 @@ static bool ValidateArgs(InputProgArgs &args)
             result = false;
         else
         {
-            if (*args.password_policy_ < 1 || *args.password_policy_ > PasswordPolicy::Composition::COUNT)
+            if (*args.password_policy_ < 1 || *args.password_policy_ > PasswordPolicy::COMPOSITION_COUNT)
             {
                 result = Error("Invalid policy for generated passwords\n");
             }
@@ -307,6 +308,9 @@ static bool ValidateArgs(InputProgArgs &args)
     return result;
 }
 
+// Unscoped: getopt_long() takes the option ids as the int values of struct option, and
+// returns them as ints
+// NOLINTNEXTLINE(cppcoreguidelines-use-enum-class)
 enum
 {
     O_GENERATE_TEST_DB = 1024,
@@ -386,7 +390,7 @@ static bool ParseArgs(int argc, char *const argv[], InputProgArgs &args)
             if (pend == pstr || *pend != '\0')
             {
                 policy = 0;
-                for (size_t i = 0; i < PasswordPolicy::Composition::COUNT; ++i)
+                for (size_t i = 0; i < PasswordPolicy::COMPOSITION_COUNT; ++i)
                 {
                     const char *policyName = PasswordPolicy::GetName(static_cast<PasswordPolicy::Composition>(i));
                     if (strcmp(policyName, optarg) == 0)
@@ -610,7 +614,23 @@ static int ChangeDbPassword(PWSafeApp &app)
     return static_cast<int>(RC_FAILURE);
 }
 
-int main(int argc, char *argv[])
+/**
+ * Leave the user interface, if it is showing, so that the terminal works again, and
+ * report an exception that nothing else caught
+ */
+static void ReportUncaughtException(const char *what)
+{
+    if (stdscr != nullptr && !isendwin())
+    {
+        // Don't leave the last screen, which may show a password, in the terminal
+        clear();
+        refresh();
+        endwin();
+    }
+    fprintf(stderr, "%s: %s\n", NCPWSAFE_APPNAME, what);
+}
+
+static int Run(int argc, char *argv[])
 {
 #ifdef HAVE_GLOG
     // Initialize Google’s logging library.
@@ -743,4 +763,21 @@ int main(int argc, char *argv[])
     }
 
     return result;
+}
+
+int main(int argc, char *argv[])
+{
+    try
+    {
+        return Run(argc, argv);
+    }
+    catch (const std::exception &e)
+    {
+        ReportUncaughtException(e.what());
+    }
+    catch (...)
+    {
+        ReportUncaughtException("unknown error");
+    }
+    return PRC_ERR_FAIL;
 }

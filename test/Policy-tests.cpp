@@ -25,7 +25,7 @@ std::string MakePassword(PasswordPolicy::Composition composition, size_t length)
 
 TEST(PolicyTest, TestMakePassword_Length)
 {
-    for (int i = 0; i < PasswordPolicy::Composition::COUNT; ++i)
+    for (size_t i = 0; i < PasswordPolicy::COMPOSITION_COUNT; ++i)
     {
         auto composition = static_cast<PasswordPolicy::Composition>(i);
         ASSERT_EQ(1u, MakePassword(composition, 1).length());
@@ -37,25 +37,25 @@ TEST(PolicyTest, TestMakePassword_Length)
 TEST(PolicyTest, TestMakePassword_Charset)
 {
     const size_t LEN = 2000;
-    for (char c : MakePassword(PasswordPolicy::ALPHA_DIGIT_SYMBOL, LEN))
+    for (char c : MakePassword(PasswordPolicy::Composition::ALPHA_DIGIT_SYMBOL, LEN))
     {
         ASSERT_TRUE(isalnum(static_cast<unsigned char>(c)) || IsSymbol(c)) << c;
     }
-    for (char c : MakePassword(PasswordPolicy::ALPHA_DIGIT, LEN))
+    for (char c : MakePassword(PasswordPolicy::Composition::ALPHA_DIGIT, LEN))
     {
         ASSERT_TRUE(isalnum(static_cast<unsigned char>(c))) << c;
     }
-    for (char c : MakePassword(PasswordPolicy::ETR_ALPHA_DIGIT_SYMBOL, LEN))
+    for (char c : MakePassword(PasswordPolicy::Composition::ETR_ALPHA_DIGIT_SYMBOL, LEN))
     {
         ASSERT_TRUE(isalnum(static_cast<unsigned char>(c)) || IsSymbol(c)) << c;
         // Easy-to-read passwords leave out characters that look alike
         ASSERT_EQ(nullptr, strchr("BILOilo018", c)) << c;
     }
-    for (char c : MakePassword(PasswordPolicy::DIGIT, LEN))
+    for (char c : MakePassword(PasswordPolicy::Composition::DIGIT, LEN))
     {
         ASSERT_TRUE(isdigit(static_cast<unsigned char>(c))) << c;
     }
-    for (char c : MakePassword(PasswordPolicy::HEX_DIGIT, LEN))
+    for (char c : MakePassword(PasswordPolicy::Composition::HEX_DIGIT, LEN))
     {
         ASSERT_TRUE(isxdigit(static_cast<unsigned char>(c))) << c;
     }
@@ -64,7 +64,7 @@ TEST(PolicyTest, TestMakePassword_Charset)
 TEST(PolicyTest, TestMakePassword_UsesWholeCharset)
 {
     // The chance that a 2000-character password misses one of 10 digits is about 10 * 0.9^2000
-    std::string pw = MakePassword(PasswordPolicy::DIGIT, 2000);
+    std::string pw = MakePassword(PasswordPolicy::Composition::DIGIT, 2000);
     std::set<char> seen(pw.begin(), pw.end());
     ASSERT_EQ(10u, seen.size());
 }
