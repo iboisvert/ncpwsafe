@@ -1175,7 +1175,8 @@ R1 to R4 are built, but no release has been made yet: the first is made by pushi
 - Linux: the `x64-linux-gcc-static-release` preset links every dependency except glibc
   statically (§5.5). libpwsafe uses OpenSSL's libcrypto, not nettle as this plan first said:
   ncpwsafe links ncurses, ICU and libcrypto.
-- README screenshots: `docs/images/`, taken with `docs/images/make-screenshots.py` (§5.8).
+- README screenshots: `docs/images/linux/` and `docs/images/windows/`, taken with
+  `docs/images/make-screenshots.py`, on both platforms by the `Screenshots` workflow (§5.8).
 
 ### 5.2 Goals
 
@@ -1286,7 +1287,8 @@ page can see what ncpwsafe looks like before downloading it:
   `test/e2e/fixtures/screenshot.tsv`, with believable groups and accounts (Banking, Email, Shopping,
   Work) and made-up user names, so the screenshots can be taken again after a UI change.
 - Take them in a common terminal at about 100×30, with the default theme in colour, and crop to the
-  terminal window. Save them as PNG in `docs/images/` (`accounts-list.png`, `edit-account.png`) and
+  terminal window. Save them as PNG in `docs/images/` (`accounts-list.png`, `edit-account.png`; now
+  `docs/images/linux/` and `docs/images/windows/`, taken by the `Screenshots` workflow) and
   keep each file small (optimise with `oxipng` or similar).
 - Give each image alt text that describes what it shows.
 - Retake the screenshots when a UI change makes them out of date. Add a line to `AGENTS.md` next to

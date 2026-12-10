@@ -3,9 +3,25 @@ An ncurses terminal program that manages encrypted account password database fil
 that are compatible with the V1 and V2 [Password Safe](https://www.pwsafe.org/)
 database formats.
 
-![The accounts list of ncpwsafe in a terminal: accounts under collapsible group headings (Banking, Email, Shopping collapsed, Travel, Work), each with its user name, the selected account highlighted, the database name and the selection's position in the title bar, and the keys in a command bar at the bottom](docs/images/accounts-list.png)
+Click a platform to show or hide its screenshots.
 
-![The account details dialog of ncpwsafe over the accounts list: the group, title, user, URL and email fields, the password masked with bullets, and notes on three lines](docs/images/edit-account.png)
+<details open>
+<summary><b>Linux</b></summary>
+
+![The accounts list of ncpwsafe in a Linux terminal: accounts under collapsible group headings (Banking, Email, Shopping collapsed, Travel, Work), each with its user name, the selected account highlighted, the database name and the selection's position in the title bar, and the keys in a command bar at the bottom](docs/images/linux/accounts-list.png)
+
+![The account details dialog of ncpwsafe over the accounts list, in a Linux terminal: the group, title, user, URL and email fields, the password masked with bullets, and notes on three lines](docs/images/linux/edit-account.png)
+
+</details>
+
+<details>
+<summary><b>Windows</b></summary>
+
+![The accounts list of ncpwsafe in a Windows terminal: accounts under collapsible group headings (Banking, Email, Shopping collapsed, Travel, Work), each with its user name, the selected account highlighted, the database name and the selection's position in the title bar, and the keys in a command bar at the bottom](docs/images/windows/accounts-list.png)
+
+![The account details dialog of ncpwsafe over the accounts list, in a Windows terminal: the group, title, user, URL and email fields, the password masked with bullets, and notes on three lines](docs/images/windows/edit-account.png)
+
+</details>
 
 Be sure to make a backup of your account password database 
 before using this application.
