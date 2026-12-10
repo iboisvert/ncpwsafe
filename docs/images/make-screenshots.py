@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Take the README screenshots (docs/images/<platform>/*.png) again, e.g. after a UI change.
 
-    python3 docs/images/make-screenshots.py [--build build] [--out DIR]
+    python3 docs/images/make-screenshots.py [--build build/PRESET] [--out DIR]
 
 Opens the made-up database of test/e2e/fixtures/screenshot.tsv in ncpwsafe inside a
 private tmux server (as the TUI tests do, see test/e2e/tmuxdriver.py), sized 100x30,
@@ -265,15 +265,31 @@ def select_account(app, title):
     app.wait_highlighted(title)
 
 
+def build_programs(build):
+    """The paths of ncpwsafe and e2e-mkdb in the build directory `build`."""
+    return build / "bin" / f"ncpwsafe{EXE}", build / "test" / "e2e" / f"e2e-mkdb{EXE}"
+
+
+def find_build():
+    """The preset's build directory, under build/, that was built last with ncpwsafe and e2e-mkdb."""
+    builds = [d for d in (REPO / "build").glob("*") if all(p.exists() for p in build_programs(d))]
+    if not builds:
+        sys.exit(f"No build with ncpwsafe and e2e-mkdb under {REPO / 'build'}: build a preset first, "
+                 "with the tests (BUILD_TESTING), or give its directory with --build")
+    return max(builds, key=lambda d: build_programs(d)[0].stat().st_mtime)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--build", type=Path, default=REPO / "build", help="the build directory (default build)")
+    parser.add_argument("--build", type=Path,
+                        help="the build directory (default: the one under build/ built last)")
     parser.add_argument("--out", type=Path, default=REPO / "docs" / "images" / PLATFORM,
                         help=f"where to write the PNGs (default docs/images/{PLATFORM})")
     args = parser.parse_args()
-    args.build, args.out = args.build.resolve(), args.out.resolve()
-    ncpwsafe = args.build / "bin" / f"ncpwsafe{EXE}"
-    mkdb = args.build / "test" / "e2e" / f"e2e-mkdb{EXE}"
+    args.build = args.build.resolve() if args.build else find_build()
+    args.out = args.out.resolve()
+    print(f"Using the build in {args.build}")
+    ncpwsafe, mkdb = build_programs(args.build)
     for path in (ncpwsafe, mkdb):
         if not path.exists():
             sys.exit(f"{path} not found: build first, with the tests (BUILD_TESTING)")

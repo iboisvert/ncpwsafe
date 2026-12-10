@@ -2,7 +2,7 @@
 .\" SPDX-License-Identifier: GPL-3.0-or-later
 .\"
 .\" CMake fills in the version (configure_file). Preview the result with
-.\" man -l build/man/ncpwsafe.1
+.\" man -l build/x64-linux-gcc-debug/man/ncpwsafe.1
 .Dd November 24, 2026
 .Dt NCPWSAFE 1
 .Os ncpwsafe @NCPWSAFE_VERSION@

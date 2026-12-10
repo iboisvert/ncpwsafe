@@ -55,9 +55,8 @@ need a pseudo-terminal (see [Password prompts](#password-prompts)).
 
 ## Running the tests
 
-The build directory must be a direct child of the repository root (for
-example `build/`), because the unit tests run with their working directory
-set to `build/../test`.
+Each preset builds in its own directory, `build/<preset name>`. The unit
+tests run with the source `test/` directory as their working directory.
 
 ```sh
 cmake --preset=x64-linux-gcc-debug
@@ -78,7 +77,7 @@ without test_>`, e.g. `test/e2e/tui/test_edit.py` is `tui.edit`.
 The unit tests can also be run directly:
 
 ```sh
-./build/test/unittests --gtest_filter='AccountDbTest.*'
+./build/x64-linux-gcc-debug/test/unittests --gtest_filter='AccountDbTest.*'
 ```
 
 ### Running one end-to-end test case
@@ -88,8 +87,8 @@ To run a script by hand, set them yourself, then use the standard
 `unittest` options (`-k` selects test cases by name):
 
 ```sh
-export NCPWSAFE=$PWD/build/bin/ncpwsafe \
-       E2E_MKDB=$PWD/build/test/e2e/e2e-mkdb \
+export NCPWSAFE=$PWD/build/x64-linux-gcc-debug/bin/ncpwsafe \
+       E2E_MKDB=$PWD/build/x64-linux-gcc-debug/test/e2e/e2e-mkdb \
        TMUX_BIN=$(command -v tmux) \
        LANG=C.UTF-8 LC_ALL=C.UTF-8
 python3 -X utf8 test/e2e/tui/test_edit.py -k test_add_account
@@ -98,8 +97,8 @@ python3 -X utf8 test/e2e/tui/test_edit.py -k test_add_account
 On Windows, in PowerShell:
 
 ```powershell
-$env:NCPWSAFE = "$PWD\build\bin\ncpwsafe.exe"
-$env:E2E_MKDB = "$PWD\build\test\e2e\e2e-mkdb.exe"
+$env:NCPWSAFE = "$PWD\build\x64-windows-msvc-debug\bin\ncpwsafe.exe"
+$env:E2E_MKDB = "$PWD\build\x64-windows-msvc-debug\test\e2e\e2e-mkdb.exe"
 $env:TMUX_BIN = "C:\msys64\usr\bin\tmux.exe"
 $env:LANG = $env:LC_ALL = "C.UTF-8"
 python -X utf8 test\e2e\tui\test_edit.py -k test_add_account

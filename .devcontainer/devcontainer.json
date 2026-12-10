@@ -15,10 +15,14 @@
 	],
 
 	// clangd (installed by the Dockerfile) for code navigation and the .clang-tidy checks
-	// in the editor. It reads build/compile_commands.json, written when a preset is configured.
+	// in the editor. It reads build/compile_commands.json, which CMake Tools copies there from
+	// build/<preset>/ when it configures a preset, so it follows the preset last configured.
 	// CMake Tools configures, builds and tests with the presets in CMakePresets.json.
 	"customizations": {
 		"vscode": {
+			"settings": {
+				"cmake.copyCompileCommands": "${workspaceFolder}/build/compile_commands.json"
+			},
 			"extensions": [
 				"llvm-vs-code-extensions.vscode-clangd",
 				"ms-vscode.cmake-tools",

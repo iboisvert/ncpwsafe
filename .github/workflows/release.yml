@@ -92,7 +92,7 @@ jobs:
     - name: Check that only glibc is linked dynamically
       id: check-linkage
       run: |
-        exe=build/bin/ncpwsafe
+        exe=build/$PRESET/bin/ncpwsafe
         ldd "$exe"
         unexpected=$(ldd "$exe" | awk '{print $1}' \
           | grep -vE '^(linux-vdso\.so\.1|libc\.so\.6|libm\.so\.6|/lib64/ld-linux-x86-64\.so\.2)$' || true)
@@ -106,7 +106,7 @@ jobs:
 
     - name: Package
       run: |
-        cmake -DBUILD_DIR=build -DPLATFORM=linux-x86_64 -DOUTPUT_DIR=dist \
+        cmake -DBUILD_DIR=build/$PRESET -DPLATFORM=linux-x86_64 -DOUTPUT_DIR=dist \
           "-DLICENSES=ncurses=/usr/share/doc/libncurses-dev/copyright;ICU=/usr/share/doc/libicu-dev/copyright;OpenSSL=/usr/share/doc/libssl-dev/copyright;GCC runtime libraries (libstdc++, libgcc)=/usr/share/doc/libstdc++-11-dev/copyright" \
           -P cmake/MakePackage.cmake
 
@@ -199,7 +199,7 @@ jobs:
     - name: Check that the C runtime is linked statically
       shell: pwsh
       run: |
-        $deps = dumpbin /nologo /dependents build\bin\ncpwsafe.exe
+        $deps = dumpbin /nologo /dependents "build\$env:PRESET\bin\ncpwsafe.exe"
         $deps
         $crt = $deps | Select-String -Pattern '(vcruntime|msvcp|api-ms-win-crt|ucrtbase)'
         if ($crt) {
@@ -215,7 +215,7 @@ jobs:
     - name: Package
       shell: pwsh
       run: |
-        $share = "build/vcpkg_installed/$env:TRIPLET/share"
+        $share = "build/$env:PRESET/vcpkg_installed/$env:TRIPLET/share"
         $licenses = @(
           "ncurses=$share/ncurses/copyright",
           "ICU=$share/icu/copyright",
@@ -224,7 +224,7 @@ jobs:
         ) -join ';'
         # Quote every -D argument with a "." in it: PowerShell splits an unquoted
         # argument that starts with "-" at the first "."
-        cmake -DBUILD_DIR=build -DPLATFORM=windows-x64 -DOUTPUT_DIR=dist `
+        cmake "-DBUILD_DIR=build/$env:PRESET" -DPLATFORM=windows-x64 -DOUTPUT_DIR=dist `
           "-DMAN_HTML=man-html/ncpwsafe.1.html" "-DLICENSES=$licenses" `
           -P cmake/MakePackage.cmake
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -262,8 +262,8 @@ jobs:
       with:
         name: vcpkg-logs-release
         path: |
-          build/vcpkg-manifest-install.log
-          build/vcpkg_installed/vcpkg/blds/**/*.log
+          build/${{ env.PRESET }}/vcpkg-manifest-install.log
+          build/${{ env.PRESET }}/vcpkg_installed/vcpkg/blds/**/*.log
           vcpkg-logs/**/*.log
         if-no-files-found: ignore
 
