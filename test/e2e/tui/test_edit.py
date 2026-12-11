@@ -70,9 +70,9 @@ class EditTest(e2elib.TuiTestCase):
                           notes="Frequent flyer")
         app.send("C-s")
         app.wait_gone("View Account")
-        # The new account is listed, in its own group, and selected
-        screen = app.wait_for("Travel")
-        self.assertRegex(screen, r"x ▾ Travel  q+  1 x\nx    Airline +carol +x")
+        # The new account is listed, in its own group, and selected. Wait for the
+        # rows: the title bar shows "Travel › Airline" before the list is drawn again
+        app.wait_for(r"x ▾ Travel  q+  1 x\nx    Airline +carol +x", regex=True)
         self.assertEqual(app.highlighted(), ["Airline"])
         self.save_and_exit(app)
         expected = e2elib.read_spec() + [("Travel", "Airline", "carol", "pw-air-8", "Frequent flyer")]
