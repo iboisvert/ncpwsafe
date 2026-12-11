@@ -1,0 +1,9 @@
+# uuid	group	title	user	password	notes
+# The copy merge-lhs and merge-rhs were made from, for cli.merge_db (--base)
+00000000000000000000000000000001	Banking	Chequing	alice	pw-cheq-1	Main account
+00000000000000000000000000000002	Banking	Savings	alice	pw-sav-2
+00000000000000000000000000000003	Email	Personal mail	alice@example.com	pw-mail-3
+00000000000000000000000000000004	Email	Work mail	asmith	pw-work-4	VPN required
+00000000000000000000000000000005	Shopping	Bookstore	bob	pw-book-5
+00000000000000000000000000000006	Travel	Hotel rewards	alice	pw-hotel-6
+00000000000000000000000000000007	Work	Build server	ci	pw-ci-7

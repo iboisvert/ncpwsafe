@@ -68,13 +68,24 @@ def unescape(value):
     return re.sub(r"\\([nrt\\])", lambda m: _SPEC_ESCAPES[m.group(1)], value)
 
 
+def spec_path(spec):
+    """The path of a fixture spec: `spec` itself if it is a Path, else fixtures/<spec>.tsv."""
+    return spec if isinstance(spec, Path) else FIXTURES / f"{spec}.tsv"
+
+
 def read_spec(name="small"):
-    """Read a fixture spec as a list of (group, title, user, password, notes) tuples."""
+    """Read a fixture spec (a name or a Path, see spec_path()) as a list of
+    (group, title, user, password, notes) tuples. The UUID column of a spec that
+    has one (see mkdb.cpp) is left out."""
     rows = []
-    for line in (FIXTURES / f"{name}.tsv").read_text(encoding="utf-8").splitlines():
+    lines = spec_path(name).read_text(encoding="utf-8").splitlines()
+    has_uuid = bool(lines) and lines[0].startswith("# uuid\t")
+    for line in lines:
         if not line or line.startswith("#"):
             continue
         fields = [unescape(f) for f in line.split("\t")]
+        if has_uuid:
+            fields = fields[1:]
         fields += [""] * (5 - len(fields))
         rows.append(tuple(fields[:5]))
     return rows
@@ -152,10 +163,11 @@ class E2ETestCase(unittest.TestCase):
         return self.write_file(name or f"pw-{abs(hash(password))}.txt", password + "\n")
 
     def make_db(self, spec="small", password=SMALL_PASSWORD, name=None):
-        """Build a database from fixtures/<spec>.tsv, returns (db_path, password_file)."""
-        db = self.tmp / (name or f"{spec}.dat")
+        """Build a database from fixtures/<spec>.tsv, or from the spec file `spec` if it is
+        a Path, returns (db_path, password_file)."""
+        db = self.tmp / (name or f"{Path(spec).stem}.dat")
         pw = self.password_file(password, name=f"{db.stem}.pw")
-        subprocess.run([str(E2E_MKDB), str(db), str(pw), str(FIXTURES / f"{spec}.tsv")],
+        subprocess.run([str(E2E_MKDB), str(db), str(pw), str(spec_path(spec))],
                        check=True, env=self.env)
         return db, pw
 

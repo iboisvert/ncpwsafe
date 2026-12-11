@@ -1,0 +1,10 @@
+# uuid	group	title	user	password	notes
+# merge-base, edited: Savings's password (as in merge-rhs), Work mail's user, Build server
+# renamed CI server, Bookstore deleted, Car rental added
+00000000000000000000000000000001	Banking	Chequing	alice	pw-cheq-1	Main account
+00000000000000000000000000000002	Banking	Savings	alice	pw-sav-new
+00000000000000000000000000000003	Email	Personal mail	alice@example.com	pw-mail-3
+00000000000000000000000000000004	Email	Work mail	a.smith	pw-work-4	VPN required
+00000000000000000000000000000006	Travel	Hotel rewards	alice	pw-hotel-6
+00000000000000000000000000000007	Work	CI server	ci	pw-ci-7
+00000000000000000000000000000008	Travel	Car rental	alice	pw-car-8

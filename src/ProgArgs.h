@@ -11,7 +11,8 @@ enum class Operation
     GENERATE_TEST_DB,
     GENERATE_PASSWORD,
     EXPORT_DB,
-    CHANGE_DB_PASSWORD
+    CHANGE_DB_PASSWORD,
+    MERGE_DB
 };
 
 /** Arguments from CLI */
@@ -22,6 +23,7 @@ struct InputProgArgs
     bool cmd_generate_password_ = false;
     bool cmd_export_db_ = false;
     bool cmd_change_db_password_ = false;
+    bool cmd_merge_db_ = false;
     bool help_ = false;  // -h, --help: show the usage and exit
     bool version_ = false;  // -V, --version: show the version and exit
 
@@ -38,6 +40,9 @@ struct InputProgArgs
     std::optional<size_t> password_length_;            // Length of generated passwords
     std::optional<std::string> output_file_;                     // Target file, used for export database
     std::optional<std::string> config_file_;                     // Configuration file pathname
+    std::optional<std::string> merge_base_;  // --merge-db: the database both copies were made from
+    std::optional<std::string> merge_lhs_;   // --merge-db: one edited copy
+    std::optional<std::string> merge_rhs_;   // --merge-db: the other edited copy
 
     Operation GetCommand() const
     {
@@ -56,6 +61,10 @@ struct InputProgArgs
         else if (cmd_change_db_password_)
         {
             return Operation::CHANGE_DB_PASSWORD;
+        }
+        else if (cmd_merge_db_)
+        {
+            return Operation::MERGE_DB;
         }
         else
         {
@@ -91,6 +100,9 @@ struct ProgArgs
     size_t password_length_;            // Length of generated passwords
     std::string output_file_;                     // Target file, used for export database
     std::string config_file_;  // Configuration file pathname
+    std::string merge_base_;  // --merge-db: the database both copies were made from
+    std::string merge_lhs_;   // --merge-db: one edited copy
+    std::string merge_rhs_;   // --merge-db: the other edited copy
 
     /** Init options to defaults */
     ProgArgs() :
@@ -126,6 +138,9 @@ struct ProgArgs
         if (src.password_length_) password_length_ = src.password_length_.value();
         if (src.output_file_) output_file_ = src.output_file_.value();
         if (src.config_file_) config_file_ = src.config_file_.value();
+        if (src.merge_base_) merge_base_ = src.merge_base_.value();
+        if (src.merge_lhs_) merge_lhs_ = src.merge_lhs_.value();
+        if (src.merge_rhs_) merge_rhs_ = src.merge_rhs_.value();
         // clang-format on
     }
 };

@@ -1,0 +1,10 @@
+# uuid	group	title	user	password	notes
+# merge-base, edited: Chequing's password, Savings's password (as in merge-lhs),
+# Work mail's notes, Hotel rewards deleted, Netflix added
+00000000000000000000000000000001	Banking	Chequing	alice	pw-cheq-new	Main account
+00000000000000000000000000000002	Banking	Savings	alice	pw-sav-new
+00000000000000000000000000000003	Email	Personal mail	alice@example.com	pw-mail-3
+00000000000000000000000000000004	Email	Work mail	asmith	pw-work-4	VPN and MFA required
+00000000000000000000000000000005	Shopping	Bookstore	bob	pw-book-5
+00000000000000000000000000000007	Work	Build server	ci	pw-ci-7
+00000000000000000000000000000009	Streaming	Netflix	alice	pw-netflix-9

@@ -5,6 +5,7 @@
 #include "GeneratePasswordCommand.h"
 #include "GeneratePasswordDlg.h"
 #include "GenerateTestDbCommand.h"
+#include "MergeDbCommand.h"
 #include "PasswordPrompt.h"
 #include "ProgArgs.h"
 #include "Utils.h"
@@ -22,6 +23,10 @@
 #include <cstring>
 #include <cwctype>
 #include <exception>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 #include <getopt.h>
 #include <wchar.h>
 #ifdef _WIN32
@@ -89,6 +94,8 @@ static void Usage(const char *progName)
             "  --export-db          Export account database as plain text\n"
             "  --change-password    Change the account database password,\n"
             "                       prompts for the new password on the terminal\n"
+            "  --merge-db           Merge two edited copies of an account database\n"
+            "                       with the copy they were both made from\n"
             "\n"
             "Common options:\n"
             "  -c,--config=PATHNAME Specify the configuration file\n"
@@ -127,6 +134,12 @@ static void Usage(const char *progName)
             "Export account database options:\n"
             "  -o,--out=PATHNAME   Output file\n"
             "\n"
+            "Merge account databases options:\n"
+            "  --base=PATHNAME      The database both copies were made from\n"
+            "  --lhs=PATHNAME       One edited copy\n"
+            "  --rhs=PATHNAME       The other edited copy\n"
+            "  -o,--out=PATHNAME    The merged database to write\n"
+            "\n"
             "Help options:\n"
             "  -h,--help            Display this help text and exit\n"
             "  -V,--version         Display the version and exit\n",
@@ -151,6 +164,61 @@ static bool Error(const char *fmt, ...)
     return false;
 }
 
+/** Check the options of `--merge-db`, see `ValidateArgs()` */
+static bool ValidateMergeArgs(const InputProgArgs &args)
+{
+    bool result = true;
+    if (args.database_)
+    {
+        result = Error("--merge-db takes its files with --base, --lhs, --rhs, and -o, not as %s\n",
+                       args.database_->c_str());
+    }
+
+    const std::pair<const char *, const std::optional<std::string> *> files[] = {
+        {"--base", &args.merge_base_},
+        {"--lhs", &args.merge_lhs_},
+        {"--rhs", &args.merge_rhs_},
+        {"-o", &args.output_file_},
+    };
+    std::vector<const char *> missing;
+    for (const auto &[option, value] : files)
+    {
+        if (!*value || (*value)->empty())
+        {
+            missing.push_back(option);
+        }
+    }
+    if (!missing.empty())
+    {
+        // "--rhs is missing", "--lhs and --rhs are missing", "--base, --lhs, and -o are missing"
+        std::string list;
+        for (size_t i = 0; i < missing.size(); ++i)
+        {
+            if (i > 0)
+            {
+                list += missing.size() == 2 ? " and " : i + 1 == missing.size() ? ", and " : ", ";
+            }
+            list += missing[i];
+        }
+        return Error("--merge-db needs --base, --lhs, --rhs, and -o; %s %s missing\n", list.c_str(),
+                     missing.size() == 1 ? "is" : "are");
+    }
+
+    for (const std::optional<std::string> *value : {&args.merge_base_, &args.merge_lhs_, &args.merge_rhs_})
+    {
+        if (!fs::Exists(**value))
+        {
+            result = Error("Account database file %s does not exist\n", (*value)->c_str());
+        }
+    }
+    // Before any password is asked for: nothing is read when the merge can't be written
+    if (!args.force_ && fs::Exists(*args.output_file_))
+    {
+        result = Error("%s exists: pass --force to overwrite it\n", args.output_file_->c_str());
+    }
+    return result;
+}
+
 static bool ValidateArgs(InputProgArgs &args)
 {
     bool result = true;
@@ -158,7 +226,8 @@ static bool ValidateArgs(InputProgArgs &args)
     size_t ncmds = (args.cmd_generate_password_ ? 1 : 0)
             + (args.cmd_export_db_ ? 1 : 0) 
             + (args.cmd_generate_test_db_ ? 1 : 0) 
-            + (args.cmd_change_db_password_ ? 1 : 0);
+            + (args.cmd_change_db_password_ ? 1 : 0)
+            + (args.cmd_merge_db_ ? 1 : 0);
     if (ncmds > 1)
     {
         result = Error("Only one command may be specified\n");
@@ -183,7 +252,13 @@ static bool ValidateArgs(InputProgArgs &args)
         if (cmd != Operation::OPEN_DB 
             && cmd != Operation::GENERATE_TEST_DB 
             && cmd != Operation::EXPORT_DB
-            && cmd != Operation::CHANGE_DB_PASSWORD)
+            && cmd != Operation::CHANGE_DB_PASSWORD
+            && cmd != Operation::MERGE_DB)
+            result = false;
+    }
+    if (args.merge_base_ || args.merge_lhs_ || args.merge_rhs_)
+    {
+        if (cmd != Operation::MERGE_DB)
             result = false;
     }
     if (args.read_only_)
@@ -305,6 +380,10 @@ static bool ValidateArgs(InputProgArgs &args)
             result = Error("Account database file %s does not exist\n", args.database_->c_str());
         }
     }
+    if (cmd == Operation::MERGE_DB)
+    {
+        result = ValidateMergeArgs(args) && result;
+    }
     return result;
 }
 
@@ -324,7 +403,11 @@ enum
     O_EXPORT_DB,
     O_CHANGE_PASSWORD,
     O_PASSWORD_FILE,
-    OPT_FORCE
+    OPT_FORCE,
+    O_MERGE_DB,
+    O_MERGE_BASE,
+    O_MERGE_LHS,
+    O_MERGE_RHS
 };
 
 // clang-format off
@@ -346,6 +429,10 @@ static constexpr struct option options[] {
     {"change-password", no_argument, nullptr, O_CHANGE_PASSWORD},
     {"force", no_argument, nullptr, OPT_FORCE},
     {"config", required_argument, nullptr, 'c'},
+    {"merge-db", no_argument, nullptr, O_MERGE_DB},
+    {"base", required_argument, nullptr, O_MERGE_BASE},
+    {"lhs", required_argument, nullptr, O_MERGE_LHS},
+    {"rhs", required_argument, nullptr, O_MERGE_RHS},
     {nullptr, 0, nullptr, 0},
 };
 // clang-format on
@@ -419,6 +506,25 @@ static bool ParseArgs(int argc, char *const argv[], InputProgArgs &args)
         }
         case O_CHANGE_PASSWORD: {
             args.cmd_change_db_password_ = true;
+            break;
+        }
+        case O_MERGE_DB: {
+            args.cmd_merge_db_ = true;
+            break;
+        }
+        case O_MERGE_BASE: {
+            assert(optarg);
+            args.merge_base_ = optarg;
+            break;
+        }
+        case O_MERGE_LHS: {
+            assert(optarg);
+            args.merge_lhs_ = optarg;
+            break;
+        }
+        case O_MERGE_RHS: {
+            assert(optarg);
+            args.merge_rhs_ = optarg;
             break;
         }
         case O_GENERATE_TEST_DB: {
@@ -727,6 +833,18 @@ static int Run(int argc, char *argv[])
             fprintf(stdout, "%s\n", pw.c_str());
         }
         fflush(stdout);
+        break;
+    }
+    case Operation::MERGE_DB:
+    {
+        MergeDbCommand command{{args.merge_base_, args.merge_lhs_, args.merge_rhs_, args.output_file_},
+                               app.GetDb().Password()};
+        // The command keeps its own copy of the password from --password-file
+        app.GetDb().Wipe();
+        int rc = command.Execute();
+        result = rc == RC_SUCCESS ? static_cast<int>(RC_SUCCESS)
+                 : rc == RC_ERR_MERGE_CONFLICT ? EXIT_MERGE_CONFLICT
+                                               : static_cast<int>(RC_FAILURE);
         break;
     }
     case Operation::EXPORT_DB: 

@@ -3,7 +3,7 @@
 .\"
 .\" CMake fills in the version (configure_file). Preview the result with
 .\" man -l build/man/ncpwsafe.1
-.Dd November 24, 2026
+.Dd December 8, 2026
 .Dt NCPWSAFE 1
 .Os ncpwsafe @NCPWSAFE_VERSION@
 .Sh NAME
@@ -30,6 +30,14 @@
 .Fl -change-password
 .Op Fl -password-file Ns = Ns Ar file
 .Ar database
+.Nm
+.Fl -merge-db
+.Fl -base Ns = Ns Ar file
+.Fl -lhs Ns = Ns Ar file
+.Fl -rhs Ns = Ns Ar file
+.Fl o Ar file
+.Op Fl -force
+.Op Fl -password-file Ns = Ns Ar file
 .Nm
 .Fl h | Fl -help
 .Nm
@@ -64,6 +72,83 @@ Change the password of
 Once the current password is found to be correct,
 .Nm
 prompts for the new password, then for it again to confirm it.
+.It Fl -merge-db
+Merge two copies of a database that were edited apart, the
+.Fl -lhs
+and
+.Fl -rhs
+copies, with the
+.Fl -base
+copy they were both made from, and write the merged database to the
+.Fl o
+file.
+Accounts are matched by their UUIDs, whatever their group and title, so the
+three files must be copies of one Password Safe V2 database; a V1 database
+can be converted by saving it with
+.Ic ^S
+before the copies are made.
+.Pp
+Each account is merged field by field, the group and title included: a field
+that one copy changed takes that copy's value, and a field that both copies
+changed to the same value takes that value.
+A field left out and an empty field are the same; otherwise values are
+compared exactly, without ignoring case or spaces.
+An account added in a copy is added, and an account deleted in a copy is
+deleted, unless the other copy changed it.
+The database password is merged in the same way: the merged database has the
+password of
+.Fl -base ,
+unless a copy changed it.
+The merged database has the accounts of
+.Fl -base
+in their order, then those added in
+.Fl -lhs ,
+then those added in
+.Fl -rhs .
+.Pp
+A change that the copies disagree on is a conflict: a field changed in both
+copies to different values, an account deleted in one copy and changed in the
+other, an account added in both copies with different fields, or the database
+password changed in both copies to different passwords.
+Every conflict is listed on standard error, nothing is written, and the exit
+status is 2.
+To resolve a conflict, change the account in one copy back to what it is in
+the other copy or in
+.Fl -base ,
+then merge again.
+.Pp
+Otherwise
+.Nm
+writes the merged database, and prints a report on standard output: the
+accounts added, changed and deleted, with the copy each change came from, and
+the number of accounts left as they were.
+The report and the conflicts name accounts as
+.Ar group Ns / Ns Ar title
+and fields by name, and never show a field's value.
+A warning on standard error says when the merge gave several accounts the same
+group and title, for example when both copies added an account with the same
+name.
+.Pp
+.Nm
+prompts for the password of
+.Fl -base ,
+or reads it with
+.Fl -password-file ,
+then tries it on the copies, and prompts for the password of a copy that it
+does not open.
+.Fl o
+may name one of the inputs, with
+.Fl -force :
+the inputs are read before anything is written, and the output is replaced
+only once the merged database is written whole, so a conflict or an error
+leaves it as it was.
+No backup copy is made of a file that the output replaces, whatever
+.Cm backup-before-save
+says.
+Unlike a save in the user interface, the merge makes no backup copy of the
+file it replaces, whatever
+.Cm backup-before-save
+says; copy the file first to keep it.
 .It Fl -test-db
 Write a database of generated test accounts to
 .Ar database ,
@@ -125,6 +210,9 @@ screen asks for the password.
 For
 .Fl -change-password ,
 it is the current password.
+For
+.Fl -merge-db ,
+it is tried on every file.
 .It Fl -force
 Overwrite an existing output file.
 .It Fl h , Fl -help
@@ -167,6 +255,21 @@ letters, digits and symbols, without characters that look alike
 .It Fl o Ar file , Fl -out Ns = Ns Ar file
 The file to write.
 Required.
+.El
+.Ss Merge options
+All four are required.
+.Bl -tag -width Ds
+.It Fl -base Ns = Ns Ar file
+The database both copies were made from.
+.It Fl -lhs Ns = Ns Ar file
+One edited copy.
+.It Fl -rhs Ns = Ns Ar file
+The other edited copy.
+.It Fl o Ar file , Fl -out Ns = Ns Ar file
+The merged database to write.
+It needs
+.Fl -force
+when it exists, even when it is one of the inputs.
 .El
 .Ss Test database options
 Only in Debug builds.
@@ -532,6 +635,9 @@ at a prompt that do not match, or no terminal to prompt on; or the user
 interface was left with
 .Ic ^X ,
 or a password prompt was cancelled, with Ctrl-D at a command's prompt.
+.It 2
+.Fl -merge-db
+found conflicts, and wrote nothing.
 .It 124
 The program exited after the idle period expired; see
 .Cm auto-sign-off
@@ -560,6 +666,17 @@ Change a database's password, reading the current one from
 prompts for the new one twice:
 .Pp
 .Dl $ ncpwsafe --change-password --password-file=<(pass show pwsafe) accounts.dat
+.Pp
+Merge the copies of a database edited on a laptop and on a phone, both made
+from
+.Pa accounts.dat ,
+back into
+.Pa accounts.dat :
+.Pp
+.Bd -literal -offset indent
+$ ncpwsafe --merge-db --base=accounts.dat --lhs=laptop.dat \e
+    --rhs=phone.dat -o accounts.dat --force
+.Ed
 .Sh SECURITY CONSIDERATIONS
 .Bl -bullet
 .It

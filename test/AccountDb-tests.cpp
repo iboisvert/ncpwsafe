@@ -1,6 +1,8 @@
 /* Copyright 2023 Ian Boisvert */
 #include <string>
+#include <filesystem>
 #include <memory>
+#include <vector>
 #include <gtest/gtest.h>
 #include "libpwsafe.h"
 #include "AccountDb.h"
@@ -35,4 +37,45 @@ TEST(AccountDbTest, TestConvertToPwsafeSucceeds)
 
     ASSERT_EQ(3, nrec);
     ASSERT_EQ(9, nfields);
+}
+
+TEST(AccountDbTest, RecordsReadBackInTheOrderWritten)
+{
+    // Not sorted: --merge-db writes base's accounts, then the added ones
+    const std::vector<std::string> titles{"Zed", "Alpha", "Mid"};
+    AccountDb db;
+    db.DbPathname() = (std::filesystem::temp_directory_path() / "ncpwsafe-order-test.dat").string();
+    db.Password() = "password";
+    std::vector<AccountRecord> records;
+    for (size_t i = 0; i < titles.size(); ++i)
+    {
+        records.push_back(AccountRecord{{FT_UUID, std::string(31, '0') + std::to_string(i + 1)},
+                                        {FT_TITLE, titles[i]}});
+    }
+    db.Records() = AccountRecords(records);
+    int rc = 0;
+    ASSERT_TRUE(db.WriteDb(&rc)) << rc;
+
+    std::vector<AccountRecord> read;
+    ASSERT_TRUE(AccountDb::ReadRecords(db.DbPathname(), db.Password(), read, &rc)) << rc;
+    std::vector<std::string> read_titles;
+    for (const AccountRecord &rec : read)
+    {
+        read_titles.emplace_back(rec.GetField(FT_TITLE, ""));
+    }
+    EXPECT_EQ(read_titles, titles);
+
+    // And in that order in the file, which libpwsafe lists last to first
+    PwsDbRecord *precords = nullptr;
+    ASSERT_TRUE(pws_db_read(db.DbPathname().c_str(), "password", &precords, &rc)) << rc;
+    std::unique_ptr<PwsDbRecord, decltype(&pws_free_db_records)> guard{precords, pws_free_db_records};
+    std::vector<std::string> list_titles;
+    for (const PwsDbRecord *prec = precords; prec; prec = prec->next)
+    {
+        list_titles.emplace_back(pws_rec_get_field(prec, FT_TITLE));
+    }
+    EXPECT_EQ(list_titles, (std::vector<std::string>{"Mid", "Alpha", "Zed"}));
+
+    std::error_code ec;
+    std::filesystem::remove(db.DbPathname(), ec);
 }

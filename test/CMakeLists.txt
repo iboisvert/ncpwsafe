@@ -3,6 +3,7 @@ add_executable(unittests
     AccountList-tests.cpp
     AccountRecord-tests.cpp
     AutoSignOff-tests.cpp
+    Merge-tests.cpp
     PWSafeApp-tests.cpp
     Policy-tests.cpp
     Prefs-tests.cpp
