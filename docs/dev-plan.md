@@ -874,7 +874,10 @@ The library is `libncpwsafe` (C prefix `ncpw_`), and its files use the extension
 - **AEAD: XChaCha20-Poly1305** (`crypto_aead_xchacha20poly1305_ietf_*`). Its 24-byte nonce can be
   random on every save with no risk of reuse.
 - **Memory:** `sodium_malloc()` for keys (guarded and locked pages), `sodium_memzero()` to wipe,
-  `randombytes_buf()` for salts, nonces and keys.
+  `randombytes_buf()` for salts, nonces and keys. Each `sodium_malloc()` call takes pages of its
+  own, so it suits a few keys, not every small allocation (§7.2, Z1 and Z2).
+- **The database in memory:** the readable SQLite image exists only while the database is loaded
+  (§4.6, "Between saves").
 
 libsodium is packaged by every Linux distribution, OpenBSD and vcpkg. Neither nettle (no Argon2) nor
 OpenSSL before 3.2 (no Argon2) provides everything needed. ncpwsafe doesn't use nettle, and
@@ -925,10 +928,14 @@ the whole header as AAD.
 **Opening**: read and check the header (magic, version, lengths), derive the slot key with Argon2id,
 unwrap the data key (a failure here means an incorrect password), decrypt and authenticate the
 payload (a failure here means a corrupt or tampered file), then `sqlite3_deserialize()` the image
-into an in-memory database and run `PRAGMA quick_check`.
+into an in-memory database and run `PRAGMA quick_check`. The payload is decrypted into a buffer from
+`sqlite3_malloc64()`, which SQLite takes over (`SQLITE_DESERIALIZE_FREEONCLOSE`), so that it is freed
+through the library's zeroing allocator (§4.6) like the rest of the image.
 
 **Saving**: `PRAGMA secure_delete = ON` is always set, so deleted values are zeroed in the image;
-`VACUUM` before serializing drops free pages. Encrypt with a new random nonce, write to a temporary
+`VACUUM` before serializing drops free pages. Every buffer that holds the plaintext (the serialized
+image, and the length and padding around it) comes from SQLite's allocator, so it is zeroed when
+freed. Encrypt with a new random nonce, write to a temporary
 file in the same directory with mode `0600`, `fsync()` it, `rename()` it over the database, and
 `fsync()` the directory. On Windows, use `ReplaceFileW()`/`MoveFileExW()` with
 `MOVEFILE_WRITE_THROUGH`. If anything fails, the old file is untouched.
@@ -1026,10 +1033,11 @@ typedef struct { uint32_t opslimit; uint32_t memlimit_kib; } NcpwKdfParams;
 int  ncpw_db_create(const char *path, const char *password, const NcpwKdfParams *kdf, NcpwDb **db, int *rc);
 int  ncpw_db_open(const char *path, const char *password, int read_only, NcpwDb **db, int *rc);
 int  ncpw_db_check_password(const char *path, const char *password, int *rc);
-int  ncpw_db_save(NcpwDb *db, int *rc);
+int  ncpw_db_save(NcpwDb *db, int *rc);   /* loads the database first if it was unloaded */
 int  ncpw_db_save_as(NcpwDb *db, const char *path, int *rc);
 int  ncpw_db_change_password(NcpwDb *db, const char *new_password, int *rc);  /* takes effect on save */
 int  ncpw_db_is_dirty(const NcpwDb *db);
+int  ncpw_db_unload(NcpwDb *db, int *rc);   /* closes and wipes the in-memory database, keeps the data key */
 void ncpw_db_close(NcpwDb *db);   /* wipes keys and the in-memory database */
 int  ncpw_file_is_ncpwsafe(const char *path);   /* checks the magic only */
 
@@ -1048,6 +1056,25 @@ int  ncpw_meta_set(NcpwDb *db, const char *key, const char *value, int *rc);
 The library knows nothing about templates: an entry's `template` is just a name, which ncpwsafe looks
 up in the configuration files (§1.4).
 
+**Between saves.** An open database is either loaded (the SQLite image is in memory, readable) or
+unloaded. `ncpw_db_unload()` closes the in-memory database, which frees the image through the zeroing
+allocator, and keeps what it needs to load it again without the password: the data key (in
+`sodium_malloc()` memory) and a hash of the file as last read or written (`crypto_generichash()`,
+BLAKE2b). Any call that needs the image (`ncpw_entries_list()`, `ncpw_entry_put()`,
+`ncpw_entry_delete()`, `ncpw_meta_*()`, `ncpw_db_save()`) loads it again first: it reads the file,
+checks the hash, decrypts the payload with the data key, and deserializes it. That skips Argon2, so it
+costs a read and a decryption, a few milliseconds for a database of a few hundred accounts.
+
+- The hash is what makes loading again safe: if the file changed since it was read (another program,
+  a sync tool, or an older copy put back), the call fails with a distinct result code instead of
+  applying the changes to a different database. The lock (§4.4) already keeps other ncpwsafe
+  processes from writing it.
+- Saving after a password change writes a new data key (§4.4); the library then keeps the new one.
+- ncpwsafe unloads the database as soon as it has read the entries, and after each save, so the
+  readable image exists only for the length of an open or a save. That is what lets ncpwsafe keep
+  the secret fields encrypted in memory (§7.2, Z3); without it, the image would hold every column in
+  clear text while the database is open.
+
 **Testing in the library:** known-answer tests for the file layout (a committed test file with a
 known password), round trips, wrong password vs corrupt file, every header field changed by one byte,
 truncated files, a newer format or schema version, migrations, the lock, save failures (disk full,
@@ -1060,9 +1087,11 @@ ASan and UBSan.
 - **Data model:** `AccountRecord` and `AccountRecords` keep their dirty tracking, but use
   ncpwsafe's own `FieldType` enum instead of libpwsafe's `PwsFieldType`, so the model no longer
   depends on libpwsafe. libpwsafe is then used only to read V1/V2 files.
-- **`AccountDb`:** opens new-format files with `ncpw_db_open()` and reads every entry into
-  `AccountRecords`. On save it writes the changes back in one transaction (`ncpw_entry_put()` for new
-  and changed records, `ncpw_entry_delete()` for deleted ones), then `ncpw_db_save()`. Moving the UI
+- **`AccountDb`:** opens new-format files with `ncpw_db_open()`, reads every entry into
+  `AccountRecords`, and calls `ncpw_db_unload()` (§4.6). On save it writes the changes back in one
+  transaction (`ncpw_entry_put()` for new and changed records, `ncpw_entry_delete()` for deleted
+  ones), which loads the database again, then `ncpw_db_save()` and `ncpw_db_unload()`. A file changed
+  on disk since it was opened is reported, and nothing is written. Moving the UI
   onto the library's entries directly can come later; this keeps the change small. The file type is
   found by `ncpw_file_is_ncpwsafe()`, then by trying libpwsafe.
 - **V1/V2 files** open read-only, with a message offering to import them (§4.8). ncpwsafe no longer
@@ -1144,7 +1173,7 @@ ncpwsafe --import [--password-file=PATH] [--keep-password]
 
 | # | Milestone | Depends on |
 |---|---|---|
-| D1 | `libncpwsafe`: format spec, create/open/save/close, password change, entries and meta API, locking, tests and fuzzing. Rename ncpwsafe's own `libncpwsafe` OBJECT target first (Q8). | — |
+| D1 | `libncpwsafe`: format spec, create/open/save/close, unloading between saves, password change, entries and meta API, locking, tests and fuzzing. Rename ncpwsafe's own `libncpwsafe` OBJECT target first (Q8). | — |
 | D2 | ncpwsafe on the library: `FieldType`, `AccountDb` for both formats, V1/V2 read-only, create database (CLI and TUI), `--change-password`, `--export-db`, `--test-db`, `e2e-mkdb`, new default path. | D1 |
 | D3 | `--import` in the CLI. | D2 |
 | D4 | Import from the TUI. | D3 |
@@ -1916,9 +1945,27 @@ Fix both in libpwsafe, not here: zero the padding when a field is read, and keep
 in `PwsDbField` (or zero the whole allocation) so that `free_fields()` zeroes all of it. Then update
 the pinned commit in `cmake/ResolveDependencies.cmake`.
 
-**With the new format (§4).** The upstream is the one place that decides where secrets live. Under
-D2 it can become a resource over libsodium's `sodium_malloc()` and `sodium_free()` (guarded,
-locked pages) without changing `AccountRecord`.
+**With the new format (§4).** The upstream is the one place that decides where secrets live, so
+under D2 the secrets can move to locked memory without changing `AccountRecord`. Not by calling
+`sodium_malloc()` for each block, though: each call takes pages of its own (the block rounded up to
+a page, a guard page on each side, and a page for its canary), so at least 16 KiB with 4 KiB pages
+for a map node of a few dozen bytes. A few hundred accounts would take tens of megabytes, far past
+the usual limit on locked memory (`RLIMIT_MEMLOCK`, often between 64 KiB and 8 MiB). Instead, three
+layers:
+
+- `SodiumChunkResource`, a `memory_resource` whose `do_allocate()` takes a large chunk (64 KiB or
+  more) with `sodium_malloc()`, and whose `do_deallocate()` gives it back with `sodium_free()`, which
+  zeroes it;
+- a `std::pmr::unsynchronized_pool_resource` on it, which cuts the chunks into blocks (ncpwsafe
+  handles secrets on one thread), with `largest_required_pool_block` set to a few KiB so that only
+  long notes take a chunk of their own;
+- `ZeroingResource` on the pool, as now, so that a block is zeroed as soon as it goes back to the
+  pool, not only when its chunk goes back to libsodium.
+
+`SecureMemory::Resource()` still returns the `ZeroingResource`; only its upstream changes. The pool
+keeps its chunks until `release()`, which sign-off calls after `Wipe()`. Find out whether
+`sodium_malloc()` fails or carries on unlocked when `mlock()` hits the limit, and in either case keep
+running with memory that is guarded and zeroed but not locked, as `SessionKey` does (Z3).
 
 **Testing** (`test/SecureMemory-tests.cpp`, unit tests only, with no global allocation replaced):
 
@@ -2058,11 +2105,17 @@ classDiagram
   gigabyte a second, so even ten thousand accounts with long notes take a few milliseconds.
 
 **With the new format (§4).** Under D2, `libncpwsafe` decrypts the whole database into an in-memory
-SQLite image, which holds every column in clear text for as long as the database is open, so
-encrypting `AccountRecord`'s fields alone gains little. Either the library keeps the password and
-notes columns encrypted in the image under its own session key (decrypting in `ncpw_entries_list()`
-and encrypting in `ncpw_entry_put()`), or ncpwsafe closes the in-memory database once the entries are
-read, and opens the file again to save. To settle when D2 is designed.
+SQLite image, which holds every column in clear text. If the image stayed loaded while the database
+is open, encrypting `AccountRecord`'s fields would gain little. So ncpwsafe unloads it as soon as the
+entries are read, and after each save (`ncpw_db_unload()`, §4.6): the library keeps the data key in
+locked memory and loads the file again when it is next needed. The readable image then exists only
+for the length of an open or a save, and is wiped by SQLite's zeroing allocator.
+
+Keeping the password and notes columns encrypted inside the image instead, under a key of the
+library's, was considered and dropped: saving writes the image into the file, so the library would
+have to build a readable copy of every column first, which is the problem again. The entries that
+`ncpw_entries_list()` returns are in clear text until ncpwsafe has copied them into `AccountRecord`s,
+and `ncpw_entries_free()` wipes them.
 
 **Testing** (unit tests):
 
@@ -2143,5 +2196,6 @@ read, and opens the file again to save. To settle when D2 is designed.
 5. **U-7/U-8** (search and navigation), then the remaining U items, S2, S3, S4 and D5.
 6. **X1** (export selected accounts), **Z1 → Z2** (zero-on-free memory for secrets) and **Z3**
    (fields encrypted in memory, after Z1 and #59) can be done at any point: they don't depend on the
-   other work. Z3 needs a decision on the in-memory database before D2 (§7.2).
+   other work. D1 includes unloading the database between saves (§4.6), which Z3 relies on under
+   D2.
    **M1** (merge databases, §6) is done.
