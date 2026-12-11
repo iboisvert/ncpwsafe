@@ -86,6 +86,16 @@ DialogResult PWSafeApp::Show()
         SignOff();
         dr = DialogResult::CANCEL;
     }
+    catch (...)
+    {
+        // Not a sign-off, but the database and the screen hold secrets all the same (#53)
+        db_.Wipe();
+        clear();
+        refresh();
+        SetKeyIdleTimer(nullptr);
+        EndTUI();
+        throw;
+    }
     SetKeyIdleTimer(nullptr);
 
     EndTUI();

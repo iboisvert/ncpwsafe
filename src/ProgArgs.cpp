@@ -12,3 +12,16 @@ const size_t DEFAULT_GENERATE_PASSWORD_COUNT = 1;
 const size_t DEFAULT_PASSWORD_POLICY = 2;
 const size_t DEFAULT_PASSWORD_LENGTH = 20;
 std::string DEFAULT_CONFIG_FILE = UserAppDataDir() + "/ncpwsafe.ini";
+
+InputProgArgs::~InputProgArgs()
+{
+    if (password_)
+    {
+        ZeroString(*password_);
+    }
+}
+
+ProgArgs::~ProgArgs()
+{
+    ZeroString(password_);
+}

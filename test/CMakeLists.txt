@@ -7,6 +7,7 @@ add_executable(unittests
     PWSafeApp-tests.cpp
     Policy-tests.cpp
     Prefs-tests.cpp
+    ProgArgs-tests.cpp
     TextArea-tests.cpp
     Theme-tests.cpp
     Utils-tests.cpp

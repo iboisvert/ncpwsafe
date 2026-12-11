@@ -16,6 +16,17 @@
 
 struct AccountDb
 {
+    AccountDb() = default;
+    AccountDb(const AccountDb &) = default;
+    AccountDb(AccountDb &&) = default;
+    AccountDb &operator=(const AccountDb &) = default;
+    AccountDb &operator=(AccountDb &&) = default;
+    /** Wipes the password and the records, also when an exception unwinds past it (#53) */
+    ~AccountDb()
+    {
+        Wipe();
+    }
+
     /** Pathname of database file */
     std::string &DbPathname()
     {

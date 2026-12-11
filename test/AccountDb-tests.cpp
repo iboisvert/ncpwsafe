@@ -202,3 +202,20 @@ TEST(AccountDbTest, ReadingLeavesNoCopiesOfTheRecords)
     std::error_code ec;
     std::filesystem::remove(db.DbPathname(), ec);
 }
+
+TEST(AccountDbTest, DestroyedDatabaseIsWiped)
+{
+    // #53: an exception that unwound past the database freed its password as it was
+    constexpr const char *SECRET = "pw-53-a-password-that-is-on-the-heap";
+    FreedMemoryWatch watch(SECRET);
+    {
+        AccountDb db;
+        db.Password() = SECRET;
+        AccountRecord rec;
+        rec.SetField(FT_TITLE, "Chequing");
+        rec.SetField(FT_PASSWORD, SECRET);
+        db.Records().Save(rec);
+        rec.Wipe();
+    }
+    EXPECT_FALSE(watch.Found());
+}
