@@ -68,28 +68,28 @@
     }
   ],
   "buildPresets": [
-    { "name": "x64-linux-gcc-debug", "configurePreset": "x64-linux-gcc-debug" },
-    { "name": "x64-linux-gcc-release", "configurePreset": "x64-linux-gcc-release" },
-    { "name": "x64-linux-gcc-static-release", "configurePreset": "x64-linux-gcc-static-release" },
-    { "name": "x64-linux-clang-debug", "configurePreset": "x64-linux-clang-debug" },
-    { "name": "x64-linux-clang-release", "configurePreset": "x64-linux-clang-release" },
-    { "name": "x64-linux-clang-sanitize", "configurePreset": "x64-linux-clang-sanitize" },
-    { "name": "x64-windows-msvc-debug", "configurePreset": "x64-windows-msvc-debug" },
-    { "name": "x64-windows-msvc-release", "configurePreset": "x64-windows-msvc-release" }
+    { "name": "x64-linux-gcc-debug", "configurePreset": "x64-linux-gcc-debug", "configuration": "Debug" },
+    { "name": "x64-linux-gcc-release", "configurePreset": "x64-linux-gcc-release", "configuration": "Release" },
+    { "name": "x64-linux-gcc-static-release", "configurePreset": "x64-linux-gcc-static-release", "configuration": "Release" },
+    { "name": "x64-linux-clang-debug", "configurePreset": "x64-linux-clang-debug", "configuration": "Debug" },
+    { "name": "x64-linux-clang-release", "configurePreset": "x64-linux-clang-release", "configuration": "Release" },
+    { "name": "x64-linux-clang-sanitize", "configurePreset": "x64-linux-clang-sanitize", "configuration": "Debug" },
+    { "name": "x64-windows-msvc-debug", "configurePreset": "x64-windows-msvc-debug", "configuration": "Debug" },
+    { "name": "x64-windows-msvc-release", "configurePreset": "x64-windows-msvc-release", "configuration": "Release" }
   ],
   "testPresets": [
-    { "name": "x64-linux-gcc-debug", "configurePreset": "x64-linux-gcc-debug" },
-    { "name": "x64-linux-gcc-release", "configurePreset": "x64-linux-gcc-release" },
-    { "name": "x64-linux-gcc-static-release", "configurePreset": "x64-linux-gcc-static-release", "output": { "outputOnFailure": true } },
-    { "name": "x64-linux-clang-debug", "configurePreset": "x64-linux-clang-debug" },
-    { "name": "x64-linux-clang-release", "configurePreset": "x64-linux-clang-release" },
+    { "name": "x64-linux-gcc-debug", "configurePreset": "x64-linux-gcc-debug", "configuration": "Debug" },
+    { "name": "x64-linux-gcc-release", "configurePreset": "x64-linux-gcc-release", "configuration": "Release" },
+    { "name": "x64-linux-gcc-static-release", "configurePreset": "x64-linux-gcc-static-release", "configuration": "Release", "output": { "outputOnFailure": true } },
+    { "name": "x64-linux-clang-debug", "configurePreset": "x64-linux-clang-debug", "configuration": "Debug" },
+    { "name": "x64-linux-clang-release", "configurePreset": "x64-linux-clang-release", "configuration": "Release" },
     {
-        "name": "x64-linux-clang-sanitize", "configurePreset": "x64-linux-clang-sanitize",
+        "name": "x64-linux-clang-sanitize", "configurePreset": "x64-linux-clang-sanitize", "configuration": "Debug",
         "description": "UBSan only prints what it finds unless halt_on_error is set, which makes the test fail",
         "output": { "outputOnFailure": true },
         "environment": { "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1" }
     },
-    { "name": "x64-windows-msvc-debug", "configurePreset": "x64-windows-msvc-debug", "output": { "outputOnFailure": true } },
-    { "name": "x64-windows-msvc-release", "configurePreset": "x64-windows-msvc-release", "output": { "outputOnFailure": true } }
+    { "name": "x64-windows-msvc-debug", "configurePreset": "x64-windows-msvc-debug", "configuration": "Debug", "output": { "outputOnFailure": true } },
+    { "name": "x64-windows-msvc-release", "configurePreset": "x64-windows-msvc-release", "configuration": "Release", "output": { "outputOnFailure": true } }
   ]
 }
