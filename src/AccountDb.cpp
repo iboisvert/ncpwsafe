@@ -46,17 +46,12 @@ bool AccountDb::ReadRecords(const std::string &pathname, const std::string &pass
     if (status)
     {
         std::unique_ptr<PwsDbRecord, decltype(&pws_free_db_records)> guard{precords, pws_free_db_records};
-        // AccountRecord has no move constructor (#47): growing the vector, or pushing a
-        // temporary, would copy records and leave the old copies unwiped. So reserve, and
-        // swap each record in
         const int count = pws_db_record_count(precords);
         const size_t first = records.size();
         records.reserve(first + static_cast<size_t>(std::max(count, 0)));
         for (const PwsDbRecord *prec = precords; prec; prec = prec->next)
         {
-            AccountRecord rec = AccountRecord::FromPwsDbRecord(prec);
-            records.emplace_back();
-            swap(records.back(), rec);
+            records.push_back(AccountRecord::FromPwsDbRecord(prec));
         }
         // libpwsafe lists the records last to first
         std::reverse(records.begin() + static_cast<std::ptrdiff_t>(first), records.end());

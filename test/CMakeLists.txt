@@ -11,6 +11,7 @@ add_executable(unittests
     Theme-tests.cpp
     Utils-tests.cpp
     Win32-tests.cpp
+    FreedMemoryWatch.cpp
 )
 target_link_libraries(unittests 
     libncpwsafe

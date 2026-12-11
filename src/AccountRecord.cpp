@@ -3,6 +3,40 @@
 #include "libicu.h"
 #include "Utils.h"
 
+AccountRecord::~AccountRecord()
+{
+    for (auto &field : fields_)
+    {
+        ZeroString(field.second);
+    }
+}
+
+void AccountRecord::SetField(uint8_t field_type, const char *value)
+{
+    auto it = fields_.find(field_type);
+    if (it != fields_.end())
+    {
+        // Assigning a shorter value would leave the end of the old one in the buffer
+        ZeroString(it->second);
+    }
+    if (value && *value)
+    {
+        if (it != fields_.end())
+        {
+            it->second = value;
+        }
+        else
+        {
+            fields_.emplace(field_type, value);
+        }
+        dirty_ = true;
+    }
+    else if (it != fields_.end())
+    {
+        fields_.erase(it);
+    }
+}
+
 void AccountRecord::Wipe()
 {
     for (auto &field : fields_)
