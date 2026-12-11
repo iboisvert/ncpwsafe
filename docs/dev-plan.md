@@ -1891,7 +1891,10 @@ design in ncpwsafe:
 - the operating system's: the page cache holding the password file, the terminal driver's line
   buffer, and swap. Locked pages (`sodium_malloc()`, below) would keep the resource's blocks out of
   swap;
-- libpwsafe's own allocations, below.
+- libpwsafe's own allocations, below;
+- ICU's: searching converts the user name and notes of every account to an `icu::UnicodeString`,
+  whose buffers ICU allocates and frees without zeroing (#59). The fix takes ICU's own allocation
+  out of the search, and uses `SecureString` buffers.
 
 **libpwsafe.** Checked at the pinned commit (fb4b3c8), it zeroes what it allocates. Records and
 fields are zeroed before they are freed (`free_fields()`, `free_record()`). The key, the Blowfish
@@ -1936,7 +1939,147 @@ locked pages) without changing `AccountRecord`.
 | Z1 | `SecureMemory` (`ZeroingResource`, `Resource()`, `ScopedUpstream`), `SecureString`, `AccountRecord` on a `SecureFieldMap`, and the tests above. | — |
 | Z2 | The other copies of passwords as `SecureString`s, as listed above, with tests like Z1's: a password file with a line longer than 256 bytes, and a short and a long database password, are freed zeroed. | Z1 |
 
-Z1 and Z2 need nothing from the new format.
+Z1 and Z2 need nothing from the new format. Z3, below, builds on Z1 to keep the secret fields
+encrypted in memory while the database is open.
+
+#### Fields encrypted in memory with a session key (Z3)
+
+While a database is open, ncpwsafe holds every account in clear text in `AccountRecords`, and the
+database password in `AccountDb`, until it exits or signs off. Z1 and Z2 make sure that what is
+freed is zeroed. They don't change what is in memory while it is in use, and nothing keeps that
+memory out of swap, a hibernation file or a crash dump on a system that writes them anyway. KeePass
+(protected strings) and Password Safe keep the secret fields encrypted in memory under a key made
+for the session, and decrypt a field only for as long as it is used. Do the same for the fields
+that hold secrets.
+
+**What it protects against, and what it doesn't.** Someone who can read the process's memory while
+it runs can read the session key as well, so this doesn't stop malware running as the user. It does
+mean that a copy of memory taken without the key (swap, a hibernation file, a crash dump, a memory
+scanner looking for text, an over-read bug) doesn't hold the passwords and notes in clear. The key
+is kept in locked memory, so it never reaches swap itself. It complements the existing protections
+(no ptrace or core dumps in Release builds on Linux, no Windows Error Reporting on Windows), and doesn't replace them.
+
+**Which fields.** The password (`FT_PASSWORD`) and the notes (`FT_NOTES`). The group, title, user
+name, URL and email stay in clear text: the accounts list draws, sorts and searches them all the
+time, and they are on the screen anyway. The fields ncpwsafe doesn't show (#48: times, password
+policy) stay in clear text too. The list of protected types is one constant, so it can grow later
+(the user name is the likely next one) without changing the design.
+
+**Design.**
+
+- **`SessionKey`** (`src/SessionKey.{h,cpp}`) holds a 256-bit key made with `RAND_bytes()` when the
+  process starts, so a new key for each run. The key is in a page of its own, allocated with
+  `mmap()` (`VirtualAlloc()` on Windows), locked with `mlock()` (`VirtualLock()`), and left out of
+  core dumps (`madvise(MADV_DONTDUMP)`). If locking fails (a low `RLIMIT_MEMLOCK`), it carries on
+  unlocked rather than refusing to run. `Wipe()` zeroes the key; sign-off and exit call it, after
+  the records are wiped.
+- The cipher is ChaCha20 from OpenSSL's libcrypto (`EVP_chacha20()`), which ncpwsafe already links
+  through libpwsafe. Under D2 it becomes libsodium's `crypto_stream_xchacha20_xor()`. Each
+  encryption takes a new nonce from a 64-bit counter in `SessionKey`, so a nonce is never used twice
+  with the key, by construction. There is no authentication tag: an attacker who can change the
+  process's memory has already won, so integrity in memory adds nothing.
+- **`ProtectedValue`** holds a field's ciphertext and its nonce. The ciphertext isn't secret, so it is
+  a plain `std::vector<uint8_t>`.
+- **`AccountRecord`** keeps the clear fields in its `SecureFieldMap` (Z1), and the protected ones in a
+  map of `ProtectedValue`s. `SetField()` encrypts a protected type with a new nonce.
+  `Reveal(type)` decrypts any field, protected or not, into a `SecureString` (Z1), which the caller
+  holds only for as long as it needs the text, and which is zeroed when it is freed.
+- **`GetField()`** keeps returning `const char *` for the clear fields. For a protected type it
+  throws `std::logic_error` rather than returning `nullptr`: callers read `nullptr` as a field that
+  isn't there, and a missing field is dropped when the database is saved, so a mistake there would
+  lose data quietly.
+
+```mermaid
+classDiagram
+    direction LR
+    class SessionKey {
+        -uint8_t* key_
+        -uint64_t next_nonce_
+        +Instance()$ SessionKey&
+        +Encrypt(std::string_view) ProtectedValue
+        +Decrypt(const ProtectedValue&) SecureString
+        +Wipe()
+    }
+    class ProtectedValue {
+        -uint64_t nonce_
+        -std::vector~uint8_t~ ciphertext_
+        +size() size_t
+    }
+    class AccountRecord {
+        -SecureFieldMap fields_
+        -std::map~uint8_t, ProtectedValue~ protected_
+        -bool dirty_
+        +GetField(type, default) const char#42;
+        +Reveal(type) SecureString
+        +SetField(type, value)
+        +operator==(const AccountRecord&) bool
+    }
+    class SecureString {
+        <<Z1>>
+    }
+    class SecureFieldMap {
+        <<Z1>>
+    }
+    class LockedPage {
+        <<platform>>
+        mmap + mlock + MADV_DONTDUMP
+        VirtualAlloc + VirtualLock
+    }
+    AccountRecord *-- SecureFieldMap : clear fields
+    AccountRecord *-- ProtectedValue : password, notes
+    AccountRecord ..> SessionKey : encrypts and decrypts with
+    SessionKey ..> ProtectedValue : makes
+    SessionKey ..> SecureString : decrypts into
+    SessionKey *-- LockedPage : key_
+```
+
+**Where the code reads a protected field.** Each place moves from `GetField()` to `Reveal()`:
+
+- the account details dialog, which puts the password and notes in its form fields (as today, ncurses
+  holds them while the dialog is open, and `RandomizeBuffers()` scrambles them after);
+- copying the password to the clipboard, from the list and from the dialog;
+- saving: `ToPwsDbRecord()` decrypts each protected field into the `PwsDbRecord` libpwsafe writes,
+  whose copies libpwsafe zeroes when they are freed;
+- `--export-db`, `--merge-db` (`Merge()` compares the values of every field, and its report never
+  shows them), and `--change-password`, which reads and writes the records;
+- the search, which matches the notes: decrypt into a `SecureString` and match it as the fix for
+  #59 does, so neither the clear text nor ICU's copies of it are left in memory.
+
+**Pitfalls.**
+
+- `operator==` (used to see whether a record changed: `AccountDetailsDlg::DiscardChanges()`,
+  assignment, `--merge-db`) can't compare ciphertexts, which differ for the same text because the
+  nonces differ. It decrypts both and compares the text.
+- Copying a record copies the ciphertext and its nonce. That is fine: the key is the same, and the
+  nonce isn't used for a new encryption.
+- A protected field read once per drawn row would make drawing slow and leave copies around. The
+  accounts list draws only clear fields, so nothing changes there. Keep it so.
+- Searching decrypts the notes of each account for each key typed. ChaCha20 runs at more than a
+  gigabyte a second, so even ten thousand accounts with long notes take a few milliseconds.
+
+**With the new format (§4).** Under D2, `libncpwsafe` decrypts the whole database into an in-memory
+SQLite image, which holds every column in clear text for as long as the database is open, so
+encrypting `AccountRecord`'s fields alone gains little. Either the library keeps the password and
+notes columns encrypted in the image under its own session key (decrypting in `ncpw_entries_list()`
+and encrypting in `ncpw_entry_put()`), or ncpwsafe closes the in-memory database once the entries are
+read, and opens the file again to save. To settle when D2 is designed.
+
+**Testing** (unit tests):
+
+- `SessionKey`: a round trip of an empty text, a short one and a long one; two encryptions of the same
+  text give different ciphertexts; the nonce never repeats; `Wipe()` zeroes the key (`FRIEND_TEST`).
+- `AccountRecord`: no protected field's text is anywhere in its storage (`FRIEND_TEST`, comparing the
+  ciphertext with the text); `Reveal()` gives the text back, in a `SecureString` that is freed zeroed
+  (Z1's spy); `GetField()` throws for a protected type; records with the same text compare equal.
+- Every path that reads a protected field: `WriteDb()` and `ReadDb()` round trip, `Merge()` with a
+  password changed in one copy and the notes in the other, the export's output, and the search
+  matching the notes.
+- The CLI and TUI end-to-end tests don't change, and must all pass: nothing that can be seen
+  changes.
+
+| # | Milestone | Depends on |
+|---|---|---|
+| Z3 | `SessionKey` (in locked memory), `ProtectedValue`, the password and notes encrypted in `AccountRecord`, `Reveal()` in every place that reads them, and the tests above. | Z1, #59 |
 
 ### 7.3 Backlog
 
@@ -1998,6 +2141,7 @@ Z1 and Z2 need nothing from the new format.
 3. **U-11** (message boxes) and the rest of **U-6** (help scrolling, navigation keys).
 4. **P5, P6**: the template picker and account links, built on the theme.
 5. **U-7/U-8** (search and navigation), then the remaining U items, S2, S3, S4 and D5.
-6. **X1** (export selected accounts) and **Z1 → Z2** (zero-on-free memory for secrets) can be done
-   at any point: they don't depend on the other work.
+6. **X1** (export selected accounts), **Z1 → Z2** (zero-on-free memory for secrets) and **Z3**
+   (fields encrypted in memory, after Z1 and #59) can be done at any point: they don't depend on the
+   other work. Z3 needs a decision on the in-memory database before D2 (§7.2).
    **M1** (merge databases, §6) is done.
