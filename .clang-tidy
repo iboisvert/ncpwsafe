@@ -26,7 +26,7 @@
 #                                                        cert-err58-cpp, also turned off
 #
 # No WarningsAsErrors: the existing findings would fail every build, and libpwsafe, under
-# build/_deps, runs clang-tidy in its build and would read this file too.
+# build/<preset>/_deps, runs clang-tidy in its build and would read this file too.
 # IMB 2026-11-28 The cert-err33-c, cppcoreguidelines-special-member-functions classes 
 # should be reenabled and cleaned up
 Checks: >
@@ -55,7 +55,7 @@ Checks: >
   -cppcoreguidelines-pro-bounds-avoid-unchecked-container-access,
   -cppcoreguidelines-pro-bounds-constant-array-index,
   -cppcoreguidelines-special-member-functions
-# ncpwsafe's headers, not the fetched libraries' (build/_deps/libconfini-src/src/confini.h,
+# ncpwsafe's headers, not the fetched libraries' (build/<preset>/_deps/libconfini-src/src/confini.h,
 # libpwsafe's api/pwsafe.h). ExcludeHeaderFilterRegex needs clang-tidy 19 or later
 HeaderFilterRegex: '/(src|test)/[^/]+\.h$'
 ExcludeHeaderFilterRegex: '/_deps/'

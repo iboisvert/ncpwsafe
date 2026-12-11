@@ -52,7 +52,7 @@ jobs:
         cmake --build --preset=$PRESET --target ncpwsafe e2e-mkdb
 
     - name: Take the screenshots
-      run: python3 docs/images/make-screenshots.py
+      run: python3 docs/images/make-screenshots.py --build build/$PRESET
 
     - uses: actions/upload-artifact@v4
       with:
@@ -119,7 +119,7 @@ jobs:
         cmake --build --preset=${{ env.PRESET }} --target ncpwsafe e2e-mkdb
 
     - name: Take the screenshots
-      run: python docs/images/make-screenshots.py
+      run: python docs/images/make-screenshots.py --build build/${{ env.PRESET }}
 
     - uses: actions/upload-artifact@v4
       with:

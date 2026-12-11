@@ -63,13 +63,14 @@ Then:
 ```
 $ cmake --preset x64-linux-gcc-debug
 $ cmake --build --preset x64-linux-gcc-debug
-$ ./build/bin/ncpwsafe
+$ ./build/x64-linux-gcc-debug/bin/ncpwsafe
 ```
 The `x64-linux-clang-*` presets build with Clang, and the `*-release` presets
-make a release build. Every preset builds in `build/`, so add `--fresh` when
-switching from one to another. The `x64-linux-gcc-static-release` preset
-links ncurses, ICU, OpenSSL and the C++ runtime statically, so the executable
-needs only glibc; it is the build that the release packages use.
+make a release build. Each preset builds in its own directory under `build/`,
+named after the preset, e.g. `build/x64-linux-gcc-debug`. The
+`x64-linux-gcc-static-release` preset links ncurses, ICU, OpenSSL and the C++
+runtime statically, so the executable needs only glibc; it is the build that
+the release packages use.
 
 ### Windows
 
@@ -90,7 +91,7 @@ From a Developer PowerShell or Developer Command Prompt for Visual Studio (x64):
 > cmake --preset x64-windows-msvc-debug
 > cmake --build --preset x64-windows-msvc-debug
 > ctest --preset x64-windows-msvc-debug
-> .\build\bin\ncpwsafe.exe
+> .\build\x64-windows-msvc-debug\bin\ncpwsafe.exe
 ```
 Use the `x64-windows-msvc-release` presets for a release build. It builds
 only the release libraries of the dependencies (the overlay triplet in

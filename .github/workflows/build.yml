@@ -122,8 +122,8 @@ jobs:
       with:
         name: vcpkg-logs-${{ matrix.preset }}
         path: |
-          build/vcpkg-manifest-install.log
-          build/vcpkg_installed/vcpkg/blds/**/*.log
+          build/${{ matrix.preset }}/vcpkg-manifest-install.log
+          build/${{ matrix.preset }}/vcpkg_installed/vcpkg/blds/**/*.log
           vcpkg-logs/**/*.log
         if-no-files-found: ignore
 

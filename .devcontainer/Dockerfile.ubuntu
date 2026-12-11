@@ -2,7 +2,8 @@ FROM mcr.microsoft.com/devcontainers/cpp
 
 # Build, test and runtime dependencies for ncpwsafe (see cmake/ResolveDependencies.cmake).
 # libpwsafe and libconfini are fetched by CMake (FetchContent); OpenSSL is for the libpwsafe build.
-# clang-tidy runs in the build (NCPWSAFE_CLANG_TIDY), and clangd reads build/compile_commands.json.
+# clang-tidy runs in the build (NCPWSAFE_CLANG_TIDY), and clangd reads build/compile_commands.json
+# (copied from build/<preset>/ by CMake Tools, see devcontainer.json).
 RUN export DEBIAN_FRONTEND=noninteractive \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
