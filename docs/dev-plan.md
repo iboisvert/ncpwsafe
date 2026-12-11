@@ -1708,6 +1708,157 @@ iterates `AccountRecords` and writes the matches, so no second copy of the passw
 X1 needs nothing from the new format. The selection works on `AccountRecords`, so D2 carries it over
 without change.
 
+#### Zero-on-free memory for secrets (Z1, Z2)
+
+#47 and #53 were fixed by zeroing in the places a copy of a secret is freed: `AccountRecord`'s
+destructor, its assignment operators and `SetField()`, and the destructors of `AccountDb`,
+`InputProgArgs` and `ProgArgs`. That works only as long as every such place is found, and each new
+copy path is a new bug. It also can't be tested without seeing freed memory. Replacing the global
+`operator new` and `operator delete` in the unit tests did that, but it changed allocation for the
+whole test binary and hid some of AddressSanitizer's checks, so it was taken out.
+
+Instead, allocate secrets from a memory resource that zeroes every block it frees, and inject the
+resource, using the polymorphic allocators of C++17 (`<memory_resource>`):
+
+- **`ZeroingResource`** (`src/SecureMemory.{h,cpp}`) is a `std::pmr::memory_resource`. Its
+  `do_allocate()` passes the request to an upstream resource. Its `do_deallocate()` zeroes the block
+  with the volatile `ZeroMemory()` in `Utils.cpp`, then passes it to the upstream. The upstream is
+  `std::pmr::new_delete_resource()` by default.
+- **`SecureMemory::Resource()`** returns the one `ZeroingResource` that ncpwsafe allocates secrets
+  from: a function-local `NoDestructor`, like `Prefs::Instance()`, so it outlives every record,
+  static ones included.
+- **`SecureMemory::ScopedUpstream`** swaps the resource's upstream for the length of a scope, and
+  puts the old one back. It is for the tests. The upstream it installs must free blocks that the
+  previous upstream allocated, so a test's upstream forwards to the previous one rather than
+  allocating on its own.
+- **`SecureString`** is `std::pmr::string`, and **`SecureFieldMap`** is
+  `std::pmr::map<uint8_t, SecureString>`.
+- **`AccountRecord`** keeps its fields in a `SecureFieldMap` on `SecureMemory::Resource()`. The map
+  allocates its nodes there, and each node's string is built with the same resource
+  (uses-allocator construction). A short string is stored inside its node rather than in a buffer of
+  its own, and the node is zeroed when it is freed, so short passwords are covered as well as long
+  ones. Every copy of a field is then zeroed when it is freed, wherever that happens: vector growth,
+  temporaries, assignment, `SetField()`, erasing a field.
+
+```mermaid
+classDiagram
+    direction LR
+    class memory_resource {
+        <<std::pmr>>
+        +allocate(bytes, alignment) void#42;
+        +deallocate(p, bytes, alignment)
+        #do_allocate(bytes, alignment)* void#42;
+        #do_deallocate(p, bytes, alignment)*
+        #do_is_equal(other)* bool
+    }
+    class ZeroingResource {
+        -memory_resource* upstream_
+        +ZeroingResource(upstream)
+        +Upstream() memory_resource#42;
+        +SetUpstream(upstream)
+        #do_allocate(bytes, alignment) void#42;
+        #do_deallocate(p, bytes, alignment)
+        #do_is_equal(other) bool
+    }
+    class SecureMemory {
+        <<module>>
+        +Resource()$ ZeroingResource&
+    }
+    class ScopedUpstream {
+        -memory_resource* previous_
+        +ScopedUpstream(upstream)
+        +~ScopedUpstream()
+    }
+    class SecureFieldMap {
+        <<alias>>
+        std::pmr::map of uint8_t to SecureString
+    }
+    class SecureString {
+        <<alias>>
+        std::pmr::string
+    }
+    class AccountRecord {
+        -SecureFieldMap fields_
+        -bool dirty_
+        +AccountRecord()
+        +AccountRecord(const AccountRecord&)
+        +AccountRecord(AccountRecord&&) noexcept
+        +GetField(type, default) const char#42;
+        +SetField(type, value)
+        +Fields() const SecureFieldMap&
+        +Wipe()
+    }
+    class SpyResource {
+        <<test>>
+        -memory_resource* upstream_
+        +size_t allocations
+        +size_t unzeroed_frees
+        #do_allocate(bytes, alignment) void#42;
+        #do_deallocate(p, bytes, alignment)
+    }
+    memory_resource <|-- ZeroingResource
+    memory_resource <|-- SpyResource
+    ZeroingResource o--> memory_resource : upstream
+    SpyResource o--> memory_resource : forwards to
+    SecureMemory --> ZeroingResource : one instance
+    ScopedUpstream ..> ZeroingResource : swaps the upstream
+    AccountRecord *-- SecureFieldMap : fields_
+    SecureFieldMap *-- SecureString : values
+    SecureFieldMap ..> SecureMemory : allocates from Resource()
+```
+
+In production the chain is `AccountRecord` → `SecureFieldMap` → `ZeroingResource` →
+`new_delete_resource()`. In the tests it is `... ZeroingResource` → `SpyResource` →
+`new_delete_resource()`, so the spy sees each block after it has been zeroed, and before it goes
+back to the system.
+
+**Pitfalls the code has to handle.**
+
+- A `std::pmr` container uses the default resource (`std::pmr::get_default_resource()`) unless it
+  is given one, and **a copy is built on the default resource too**:
+  `select_on_container_copy_construction()` returns a default-constructed `polymorphic_allocator`.
+  So every `AccountRecord` constructor passes `SecureMemory::Resource()` explicitly, the copy
+  constructor included (`fields_(src.fields_, &SecureMemory::Resource())`). A test checks each
+  constructor, since a record built on the wrong resource still works and just doesn't zero.
+- `polymorphic_allocator` doesn't propagate on assignment or swap. That is safe here because every
+  record uses the same resource, so their allocators compare equal. A swap of containers with
+  unequal allocators is undefined behaviour, so a record on another resource must never be swapped.
+- Don't make the zeroing resource the process default with `std::pmr::set_default_resource()`. It
+  would reach only `std::pmr` containers, never `std::string`, and code that relied on it wouldn't
+  say so.
+- Text copied out of a record into a plain `std::string` isn't covered: `GetField()` callers that
+  build a `std::string`, the dialog fields (scrambled by `RandomizeBuffers()`), and the merge report
+  (names only). `Fields()` changes type; only `Merge.cpp` uses it, and only for the keys.
+- The zeroing already in `AccountRecord` (destructor, assignment, `SetField()`) becomes redundant
+  once its fields are on the resource. `Wipe()` stays, because sign-off wipes the records while they
+  are still alive. Whether to remove the rest is for the Z1 review: it costs little, and covers a
+  record built on the wrong resource by mistake.
+- `<memory_resource>` needs GCC 9 or later (CI's oldest is GCC 11, on Ubuntu 22.04) or MSVC 2017
+  15.6 or later. `std::pmr::map`'s move constructor is `noexcept` in libstdc++, so a vector of
+  records still moves them. MSVC's allocates a head node, as `std::map`'s does today.
+
+**With the new format (§4).** The upstream is the one place that decides where secrets live. Under
+D2 it can become a resource over libsodium's `sodium_malloc()` and `sodium_free()` (guarded,
+locked pages) without changing `AccountRecord`.
+
+**Testing** (`test/SecureMemory-tests.cpp`, unit tests only, with no global allocation replaced):
+
+- `ZeroingResource`: the upstream gets every block zeroed, for several sizes and alignments;
+  `ScopedUpstream` puts the old upstream back, also when an exception unwinds.
+- `AccountRecord`: each constructor (default, copy, move, initializer list, `FromPwsDbRecord()`)
+  allocates from `SecureMemory::Resource()`; a long value and a short one are both freed zeroed.
+- The copy paths of #47: growing a `std::vector<AccountRecord>`, `AccountRecords::Save()` (insert,
+  update and sort), and `AccountDb::ReadDb()` of a file. The spy counts allocations, so that a test
+  can't pass by allocating nothing, and expects no block freed unzeroed.
+- The sanitizer build runs them as it runs every unit test.
+
+| # | Milestone | Depends on |
+|---|---|---|
+| Z1 | `SecureMemory` (`ZeroingResource`, `Resource()`, `ScopedUpstream`), `SecureString`, `AccountRecord` on a `SecureFieldMap`, and the tests above. | — |
+| Z2 | The other secrets as `SecureString`: the database password in `AccountDb`, `InputProgArgs` and `ProgArgs`, `ReadPasswordFile()`, `PromptForPassword()`, `ChangeDbPasswordCommand`, `MergeDbCommand` and the password dialogs' members, with tests like Z1's. They are passed to libpwsafe with `c_str()`, which doesn't change. | Z1 |
+
+Z1 and Z2 need nothing from the new format.
+
 ### 7.3 Backlog
 
 - Move strings to a string resource file for i18n.
@@ -1768,5 +1919,6 @@ without change.
 3. **U-11** (message boxes) and the rest of **U-6** (help scrolling, navigation keys).
 4. **P5, P6**: the template picker and account links, built on the theme.
 5. **U-7/U-8** (search and navigation), then the remaining U items, S2, S3, S4 and D5.
-6. **X1** (export selected accounts) can be done at any point: it doesn't depend on the other work.
+6. **X1** (export selected accounts) and **Z1 → Z2** (zero-on-free memory for secrets) can be done
+   at any point: they don't depend on the other work.
    **M1** (merge databases, §6) is done.
