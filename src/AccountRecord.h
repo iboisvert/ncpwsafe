@@ -52,7 +52,8 @@ public:
      * at the head of the linked list of account records.
      * 
      * \param[in] phead Pointer to head of linked list of account records
-     * \returns Pointer to allocated account record.
+     * \returns Pointer to allocated account record, or `nullptr` if a field couldn't be
+     *   added (`pws_add_field()` failed); the list at `phead` is then unchanged.
      * \note
      * Caller must call `pws_free_db_records()` on returned pointer.
      */

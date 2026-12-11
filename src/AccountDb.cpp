@@ -92,6 +92,12 @@ bool AccountDb::WriteDb(int *rc)
         return false;
     }
     std::unique_ptr<PwsDbRecord, decltype(&pws_free_db_records)> precords(ConvertToPwsafeRecords(), &pws_free_db_records);
+    if (!precords && records_.size() > 0)
+    {
+        // pws_db_write() would write an empty database for the null list (#49)
+        SetResultCode(rc, PRC_ERR_ALLOC);
+        return false;
+    }
     const char *pn = db_pathname_.c_str(), *pw = password_.c_str();
     return pws_db_write(pn, pw, precords.get(), rc);
 }

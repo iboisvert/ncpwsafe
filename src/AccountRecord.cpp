@@ -42,7 +42,14 @@ PwsDbRecord *AccountRecord::ToPwsDbRecord(PwsDbRecord *phead) const
         {
             const PwsFieldType field_type = (PwsFieldType)entry.first;
             const char *value = entry.second.c_str();
-            pws_add_field(prec, field_type, value);
+            if (!pws_add_field(prec, field_type, value))
+            {
+                // A record without one of its fields would be written without it (#49):
+                // free this record only, and leave the list as it was
+                prec->next = nullptr;
+                pws_free_db_records(prec);
+                return nullptr;
+            }
         }
     }
     return prec;
