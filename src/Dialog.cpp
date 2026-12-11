@@ -111,9 +111,10 @@ DialogResult Dialog::Show(WINDOW *parent, const std::string &title)
         {
             result = ProcessInput();
         }
-        catch (const AutoSignOff &)
+        catch (...)
         {
-            // The fields may hold a password: scramble them before unwinding
+            // AutoSignOff, or an error: the fields may hold a password, so scramble them
+            // before unwinding (#53)
             RandomizeBuffers();
             EndTUI();
             throw;

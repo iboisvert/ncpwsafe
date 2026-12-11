@@ -6,6 +6,7 @@
 #include <string>
 #include <array>
 #include <map>
+#include <utility>
 #include <cstring>
 #include "libpwsafe.h"
 
@@ -20,6 +21,18 @@ public:
     AccountRecord() = default;
 
     AccountRecord(const AccountRecord &src): fields_(src.fields_) { }
+
+    /**
+     * Moves the fields, so that a growing `std::vector` moves its records rather than
+     * copying them and freeing the copies (#47)
+     */
+    AccountRecord(AccountRecord &&src) noexcept: fields_(std::move(src.fields_)), dirty_(src.dirty_)
+    {
+        src.fields_.clear();
+    }
+
+    /** Zeroes the fields' values, so that no copy of a password or notes is freed as it is */
+    ~AccountRecord();
 
     AccountRecord(std::initializer_list<value_type> fields): fields_(fields) { }
 
@@ -52,21 +65,18 @@ public:
      * at the head of the linked list of account records.
      * 
      * \param[in] phead Pointer to head of linked list of account records
-     * \returns Pointer to allocated account record.
+     * \returns Pointer to allocated account record, or `nullptr` if a field couldn't be
+     *   added (`pws_add_field()` failed); the list at `phead` is then unchanged.
      * \note
      * Caller must call `pws_free_db_records()` on returned pointer.
      */
     PwsDbRecord *ToPwsDbRecord(PwsDbRecord *phead) const;
 
-    AccountRecord &operator =(AccountRecord src)
-    {
-        if (fields_ != src.fields_)
-        {
-            swap(*this, src);
-            dirty_ = true;
-        }
-        return *this;
-    }
+    /** Marks the record modified if the fields change */
+    AccountRecord &operator =(const AccountRecord &src);
+
+    /** Marks the record modified if the fields change */
+    AccountRecord &operator =(AccountRecord &&src) noexcept;
 
     bool operator==(const AccountRecord &other) const
     {
@@ -85,18 +95,7 @@ public:
         return value;
     }
 
-    void SetField(uint8_t field_type, const char *value)
-    {
-        if (value && *value)
-        {
-            fields_[field_type] = value;
-            dirty_ = true;
-        }
-        else
-        {
-            fields_.erase(field_type);
-        }
-    }
+    void SetField(uint8_t field_type, const char *value);
 
     /** 
      * Returns `true` if the field exists and if the 

@@ -110,8 +110,6 @@ public:
         : base_(base), lhs_(lhs), rhs_(rhs), base_index_(IndexByUuid(base)), lhs_index_(IndexByUuid(lhs)),
           rhs_index_(IndexByUuid(rhs))
     {
-        // Growing the vector would copy the records (AccountRecord has no move constructor, #47),
-        // and leave the old copies unwiped
         records_.reserve(base.size() + lhs.size() + rhs.size());
     }
 
@@ -250,9 +248,7 @@ private:
                           renamed && origin.source != field.source ? MergeSource::BOTH : field.source};
             }
         }
-        // Swapped in, not copied: AccountRecord has no move constructor (#47)
-        records_.emplace_back();
-        swap(records_.back(), merged);
+        records_.push_back(std::move(merged));
         origins_.push_back(origin);
     }
 

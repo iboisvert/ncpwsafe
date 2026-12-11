@@ -16,6 +16,17 @@
 
 struct AccountDb
 {
+    AccountDb() = default;
+    AccountDb(const AccountDb &) = default;
+    AccountDb(AccountDb &&) = default;
+    AccountDb &operator=(const AccountDb &) = default;
+    AccountDb &operator=(AccountDb &&) = default;
+    /** Wipes the password and the records, also when an exception unwinds past it (#53) */
+    ~AccountDb()
+    {
+        Wipe();
+    }
+
     /** Pathname of database file */
     std::string &DbPathname()
     {
@@ -103,7 +114,8 @@ struct AccountDb
     /**
      * Calls pws_db_write() to write the database records to 
      * the file at DbPathname().
-     * \returns `RC_ERR_READONLY` if ReadOnly() is `true`
+     * \returns `RC_ERR_READONLY` if ReadOnly() is `true`, and `PRC_ERR_ALLOC` if the
+     *   records couldn't be converted for libpwsafe; the file is then left as it was
     */
     bool WriteDb(int *rc = nullptr);
 
@@ -117,11 +129,13 @@ private:
      * Convert the database records to pwsafe records 
      * Caller is responsible to free records by calling
      * `pws_free_db_records()`
+     * \returns `nullptr` if there are no records, or if a record couldn't be converted
      */
     PwsDbRecord *ConvertToPwsafeRecords();
 
 #ifdef FRIEND_TEST
     FRIEND_TEST(AccountDbTest, TestConvertToPwsafeSucceeds);
+    FRIEND_TEST(AccountDbTest, FailedConversionWritesNothing);
 #endif
 };
 

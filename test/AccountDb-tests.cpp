@@ -79,3 +79,87 @@ TEST(AccountDbTest, RecordsReadBackInTheOrderWritten)
     std::error_code ec;
     std::filesystem::remove(db.DbPathname(), ec);
 }
+
+TEST(AccountDbTest, FieldsNcpwsafeDoesNotKnowSurviveAReadAndAWrite)
+{
+    // #48: a field that another Password Safe client wrote, and that ncpwsafe doesn't show,
+    // was dropped from the file when the database was saved
+    constexpr auto FT_CTIME = static_cast<PwsFieldType>(0x07);
+    constexpr auto FT_POLICY = static_cast<PwsFieldType>(0x0b);
+    const std::string pathname = (std::filesystem::temp_directory_path() / "ncpwsafe-fields-test.dat").string();
+    int rc = 0;
+    {
+        std::unique_ptr<PwsDbRecord, decltype(&pws_free_db_records)> prec{pws_new_record(), pws_free_db_records};
+        ASSERT_TRUE(prec);
+        ASSERT_TRUE(pws_add_field(prec.get(), FT_UUID, "0123456789ABCDEF0123456789ABCDEF"));
+        ASSERT_TRUE(pws_add_field(prec.get(), FT_TITLE, "Chequing"));
+        ASSERT_TRUE(pws_add_field(prec.get(), FT_CTIME, "\x01\x02\x03\x04"));
+        ASSERT_TRUE(pws_add_field(prec.get(), FT_POLICY, "policy"));
+        ASSERT_TRUE(pws_db_write(pathname.c_str(), "password", prec.get(), &rc)) << rc;
+    }
+
+    AccountDb db;
+    db.DbPathname() = pathname;
+    db.Password() = "password";
+    ASSERT_TRUE(db.ReadDb(&rc)) << rc;
+    ASSERT_TRUE(db.WriteDb(&rc)) << rc;
+
+    PwsDbRecord *precords = nullptr;
+    ASSERT_TRUE(pws_db_read(pathname.c_str(), "password", &precords, &rc)) << rc;
+    std::unique_ptr<PwsDbRecord, decltype(&pws_free_db_records)> guard{precords, pws_free_db_records};
+    ASSERT_TRUE(precords);
+    EXPECT_STREQ(pws_rec_get_field(precords, FT_TITLE), "Chequing");
+    EXPECT_STREQ(pws_rec_get_field(precords, FT_CTIME), "\x01\x02\x03\x04");
+    EXPECT_STREQ(pws_rec_get_field(precords, FT_POLICY), "policy");
+
+    std::error_code ec;
+    std::filesystem::remove(pathname, ec);
+}
+
+TEST(AccountDbTest, FailedConversionWritesNothing)
+{
+    // #49: when a record couldn't be converted for libpwsafe, WriteDb() passed the null list
+    // to pws_db_write(), which wrote an empty database, and reported success.
+    // pws_add_field() fails for a field of type FT_END, as it does when it can't allocate
+    AccountDb db;
+    db.DbPathname() = (std::filesystem::temp_directory_path() / "ncpwsafe-convert-test.dat").string();
+    db.Password() = "password";
+    db.Records() = AccountRecords{{{FT_UUID, "00000000000000000000000000000001"}, {FT_TITLE, "Kept"}}};
+    int rc = 0;
+    ASSERT_TRUE(db.WriteDb(&rc)) << rc;
+
+    db.Records() = AccountRecords{
+        {{FT_UUID, "00000000000000000000000000000001"}, {FT_TITLE, "Kept"}},
+        {{FT_UUID, "00000000000000000000000000000002"}, {FT_TITLE, "Bad"}, {FT_END, "x"}},
+    };
+    EXPECT_EQ(db.ConvertToPwsafeRecords(), nullptr);
+    rc = 0;
+    EXPECT_FALSE(db.WriteDb(&rc));
+    EXPECT_EQ(rc, PRC_ERR_ALLOC);
+
+    // The file is as it was
+    std::vector<AccountRecord> read;
+    ASSERT_TRUE(AccountDb::ReadRecords(db.DbPathname(), db.Password(), read, &rc)) << rc;
+    ASSERT_EQ(read.size(), 1U);
+    EXPECT_STREQ(read[0].GetField(FT_TITLE), "Kept");
+
+    std::error_code ec;
+    std::filesystem::remove(db.DbPathname(), ec);
+}
+
+TEST(AccountDbTest, EmptyDatabaseIsWritten)
+{
+    // No records is not a failed conversion
+    AccountDb db;
+    db.DbPathname() = (std::filesystem::temp_directory_path() / "ncpwsafe-empty-test.dat").string();
+    db.Password() = "password";
+    int rc = 0;
+    EXPECT_TRUE(db.WriteDb(&rc)) << rc;
+    std::vector<AccountRecord> read;
+    ASSERT_TRUE(AccountDb::ReadRecords(db.DbPathname(), db.Password(), read, &rc)) << rc;
+    EXPECT_TRUE(read.empty());
+
+    std::error_code ec;
+    std::filesystem::remove(db.DbPathname(), ec);
+}
+

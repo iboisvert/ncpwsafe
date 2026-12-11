@@ -18,6 +18,14 @@ enum class Operation
 /** Arguments from CLI */
 struct InputProgArgs
 {
+    InputProgArgs() = default;
+    InputProgArgs(const InputProgArgs &) = default;
+    InputProgArgs(InputProgArgs &&) = default;
+    InputProgArgs &operator=(const InputProgArgs &) = default;
+    InputProgArgs &operator=(InputProgArgs &&) = default;
+    /** Zeroes the password, also when an exception unwinds past it (#53) */
+    ~InputProgArgs();
+
     std::string prog_name_;
     bool cmd_generate_test_db_ = false;
     bool cmd_generate_password_ = false;
@@ -119,6 +127,13 @@ struct ProgArgs
     {
         // Empty
     }
+
+    ProgArgs(const ProgArgs &) = default;
+    ProgArgs(ProgArgs &&) = default;
+    ProgArgs &operator=(const ProgArgs &) = default;
+    ProgArgs &operator=(ProgArgs &&) = default;
+    /** Zeroes the password, also when an exception unwinds past it (#53) */
+    ~ProgArgs();
 
     explicit ProgArgs(const InputProgArgs &src) :
         ProgArgs()
