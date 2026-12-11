@@ -11,6 +11,27 @@ AccountRecord::~AccountRecord()
     }
 }
 
+AccountRecord &AccountRecord::operator=(const AccountRecord &src)
+{
+    if (fields_ != src.fields_)
+    {
+        AccountRecord copy{src};
+        swap(*this, copy);  // The copy's destructor zeroes the old fields
+        dirty_ = true;
+    }
+    return *this;
+}
+
+AccountRecord &AccountRecord::operator=(AccountRecord &&src) noexcept
+{
+    if (fields_ != src.fields_)
+    {
+        swap(*this, src);  // `src`'s destructor zeroes the old fields
+        dirty_ = true;
+    }
+    return *this;
+}
+
 void AccountRecord::SetField(uint8_t field_type, const char *value)
 {
     auto it = fields_.find(field_type);

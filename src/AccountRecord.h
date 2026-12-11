@@ -73,27 +73,10 @@ public:
     PwsDbRecord *ToPwsDbRecord(PwsDbRecord *phead) const;
 
     /** Marks the record modified if the fields change */
-    AccountRecord &operator =(const AccountRecord &src)
-    {
-        if (fields_ != src.fields_)
-        {
-            AccountRecord copy{src};
-            swap(*this, copy);  // The copy's destructor zeroes the old fields
-            dirty_ = true;
-        }
-        return *this;
-    }
+    AccountRecord &operator =(const AccountRecord &src);
 
     /** Marks the record modified if the fields change */
-    AccountRecord &operator =(AccountRecord &&src) noexcept
-    {
-        if (fields_ != src.fields_)
-        {
-            swap(*this, src);  // `src`'s destructor zeroes the old fields
-            dirty_ = true;
-        }
-        return *this;
-    }
+    AccountRecord &operator =(AccountRecord &&src) noexcept;
 
     bool operator==(const AccountRecord &other) const
     {
