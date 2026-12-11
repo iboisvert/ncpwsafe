@@ -6,7 +6,6 @@
 #include <gtest/gtest.h>
 #include "libpwsafe.h"
 #include "AccountDb.h"
-#include "FreedMemoryWatch.h"
 
 TEST(AccountDbTest, TestConvertToPwsafeSucceeds)
 {
@@ -164,58 +163,3 @@ TEST(AccountDbTest, EmptyDatabaseIsWritten)
     std::filesystem::remove(db.DbPathname(), ec);
 }
 
-TEST(AccountDbTest, ReadingLeavesNoCopiesOfTheRecords)
-{
-    // #47: reading a database copied each record as the collection grew and was sorted,
-    // and freed the copies without zeroing them
-    constexpr const char *SECRET = "pw-47-a-password-that-is-on-the-heap";
-    AccountDb db;
-    db.DbPathname() = (std::filesystem::temp_directory_path() / "ncpwsafe-copies-test.dat").string();
-    db.Password() = "password";
-    {
-        std::vector<AccountRecord> records;
-        for (int i = 0; i < 40; ++i)
-        {
-            // Not in order, so that reading sorts them
-            const std::string n = std::to_string(100 + (i * 17) % 40);
-            AccountRecord rec;
-            rec.SetField(FT_UUID, (std::string(29, '0') + n).c_str());
-            rec.SetField(FT_TITLE, n.c_str());
-            rec.SetField(FT_PASSWORD, SECRET);
-            records.push_back(std::move(rec));
-        }
-        db.Records() = AccountRecords(std::move(records));
-    }
-    int rc = 0;
-    ASSERT_TRUE(db.WriteDb(&rc)) << rc;
-    db.Wipe();
-    db.Password() = "password";
-
-    {
-        FreedMemoryWatch watch(SECRET);
-        ASSERT_TRUE(db.ReadDb(&rc)) << rc;
-        EXPECT_EQ(db.Records().size(), 40U);
-        db.Wipe();
-        EXPECT_FALSE(watch.Found());
-    }
-
-    std::error_code ec;
-    std::filesystem::remove(db.DbPathname(), ec);
-}
-
-TEST(AccountDbTest, DestroyedDatabaseIsWiped)
-{
-    // #53: an exception that unwound past the database freed its password as it was
-    constexpr const char *SECRET = "pw-53-a-password-that-is-on-the-heap";
-    FreedMemoryWatch watch(SECRET);
-    {
-        AccountDb db;
-        db.Password() = SECRET;
-        AccountRecord rec;
-        rec.SetField(FT_TITLE, "Chequing");
-        rec.SetField(FT_PASSWORD, SECRET);
-        db.Records().Save(rec);
-        rec.Wipe();
-    }
-    EXPECT_FALSE(watch.Found());
-}

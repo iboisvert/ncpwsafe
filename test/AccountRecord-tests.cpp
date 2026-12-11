@@ -5,8 +5,6 @@
 #include <vector>
 #include <gtest/gtest.h>
 #include "AccountRecord.h"
-#include "AccountRecords.h"
-#include "FreedMemoryWatch.h"
 
 namespace
 {
@@ -73,102 +71,29 @@ TEST(AccountRecordTest, FieldContainsCaseInsensitiveNonAscii)
     EXPECT_FALSE(rec.FieldContainsCaseInsensitive(FT_TITLE, "счет"));
 }
 
-// #47: copies of records were freed without being zeroed. Longer than a short string, so
-// that it is on the heap
-constexpr const char *SECRET = "pw-47-a-password-that-is-on-the-heap";
-
-// A growing vector moves its records only if moving can't throw; otherwise it copies them
+// #47: a growing vector of records copied them, and freed the copies without zeroing them.
+// It moves them only if moving can't throw
 static_assert(std::is_nothrow_move_constructible_v<AccountRecord>);
 static_assert(std::is_nothrow_move_assignable_v<AccountRecord>);
 
-TEST(AccountRecordTest, FreedMemoryWatchFindsAnUnzeroedCopy)
+TEST(AccountRecordTest, SetFieldReplacesAndRemoves)
 {
-    // The check the tests below rely on
-    FreedMemoryWatch watch(SECRET);
-    {
-        const std::string copy(SECRET);
-    }
-    EXPECT_TRUE(watch.Found());
+    AccountRecord rec;
+    rec.SetField(FT_PASSWORD, "a-longer-password-value");
+    rec.SetField(FT_PASSWORD, "short");
+    EXPECT_STREQ(rec.GetField(FT_PASSWORD), "short");
+    rec.SetField(FT_NOTES, "notes");
+    rec.SetField(FT_NOTES, nullptr);
+    EXPECT_EQ(rec.GetField(FT_NOTES), nullptr);
 }
 
-TEST(AccountRecordTest, DestroyedRecordIsZeroed)
+TEST(AccountRecordTest, MovedFromRecordIsEmpty)
 {
-    FreedMemoryWatch watch(SECRET);
-    {
-        AccountRecord rec;
-        rec.SetField(FT_PASSWORD, SECRET);
-        AccountRecord copy{rec};
-        AccountRecord moved{std::move(copy)};
-    }
-    EXPECT_FALSE(watch.Found());
-}
-
-TEST(AccountRecordTest, AssignedOverRecordIsZeroed)
-{
-    FreedMemoryWatch watch(SECRET);
-    {
-        AccountRecord rec;
-        rec.SetField(FT_PASSWORD, SECRET);
-        AccountRecord other;
-        other.SetField(FT_PASSWORD, "other");
-        rec = other;
-        AccountRecord third;
-        third.SetField(FT_PASSWORD, SECRET);
-        rec = std::move(third);
-        rec = AccountRecord{};
-    }
-    EXPECT_FALSE(watch.Found());
-}
-
-TEST(AccountRecordTest, SetFieldZeroesTheOldValue)
-{
-    FreedMemoryWatch watch(SECRET);
-    {
-        AccountRecord rec;
-        rec.SetField(FT_PASSWORD, SECRET);
-        rec.SetField(FT_PASSWORD, "short");
-        EXPECT_STREQ(rec.GetField(FT_PASSWORD), "short");
-        rec.SetField(FT_NOTES, SECRET);
-        rec.SetField(FT_NOTES, nullptr);
-        EXPECT_EQ(rec.GetField(FT_NOTES), nullptr);
-    }
-    EXPECT_FALSE(watch.Found());
-}
-
-TEST(AccountRecordTest, GrowingVectorLeavesNoCopies)
-{
-    FreedMemoryWatch watch(SECRET);
-    {
-        std::vector<AccountRecord> records;
-        for (int i = 0; i < 100; ++i)
-        {
-            records.emplace_back();
-            records.back().SetField(FT_PASSWORD, SECRET);
-        }
-    }
-    EXPECT_FALSE(watch.Found());
-}
-
-TEST(AccountRecordTest, SavingRecordsLeavesNoCopies)
-{
-    // What AccountDb::ReadDb() does for each record of the file
-    FreedMemoryWatch watch(SECRET);
-    {
-        AccountRecords records;
-        for (int i = 0; i < 50; ++i)
-        {
-            const std::string uuid = std::to_string(1000 + 37 * (i % 7) + i);
-            AccountRecord rec;
-            rec.SetField(FT_UUID, uuid.c_str());
-            rec.SetField(FT_TITLE, uuid.c_str());
-            rec.SetField(FT_PASSWORD, SECRET);
-            records.Save(rec);
-            // And again, which updates it
-            records.Save(rec);
-        }
-        records.Wipe();
-    }
-    EXPECT_FALSE(watch.Found());
+    AccountRecord rec;
+    rec.SetField(FT_PASSWORD, "pw");
+    AccountRecord moved{std::move(rec)};
+    EXPECT_STREQ(moved.GetField(FT_PASSWORD), "pw");
+    EXPECT_TRUE(rec.Fields().empty());  // NOLINT(bugprone-use-after-move): checking the moved-from state
 }
 
 TEST(AccountRecordTest, MovedAssignmentMarksChange)

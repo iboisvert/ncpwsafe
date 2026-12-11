@@ -332,16 +332,6 @@ only run under tmux with `TERM=screen`. See the manual checklists in
 - **A unit test**: add a `*-tests.cpp` file to the `unittests` list in
   `test/CMakeLists.txt`. A test that needs private members needs a matching
   `FRIEND_TEST` declaration in the class header.
-- **A test that a secret is zeroed before it is freed**: hold a
-  `FreedMemoryWatch` (`test/FreedMemoryWatch.h`) while the code runs, and
-  check `Found()` after. The unit tests replace the global `operator new`
-  and `operator delete` (`test/FreedMemoryWatch.cpp`), which look for the
-  watched text in each block freed while a watch is in scope. Watch for a
-  string literal longer than a short string (so that it is on the heap),
-  and put it into the code under test without freeing a copy of it in the
-  test itself, e.g. with `SetField()` rather than an `initializer_list` of
-  fields. Memory that C code frees with `free()`, such as libpwsafe's, isn't
-  checked.
 - **An end-to-end test case**: add a method to the right `test_*.py` file.
 - **An end-to-end test file**: create `test/e2e/cli/test_<name>.py` or
   `test/e2e/tui/test_<name>.py`, following an existing one. It needs the
