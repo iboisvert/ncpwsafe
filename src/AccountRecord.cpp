@@ -17,16 +17,19 @@ AccountRecord AccountRecord::FromPwsDbRecord(const PwsDbRecord *prec)
 {
     assert(prec);
 
+    // Every field, not only those ncpwsafe shows: WriteDb() writes back what the record
+    // holds, so a field left out here would be dropped from the file when it is saved (#48).
+    // libpwsafe lists the fields last to first; where a type is there twice, keep the one
+    // pws_rec_get_field() returns, the first in the list
     AccountRecord rec;
-    rec.SetField(FT_NAME, pws_rec_get_field(prec, FT_NAME));
-    rec.SetField(FT_UUID, pws_rec_get_field(prec, FT_UUID));
-    rec.SetField(FT_GROUP, pws_rec_get_field(prec, FT_GROUP));
-    rec.SetField(FT_TITLE, pws_rec_get_field(prec, FT_TITLE));
-    rec.SetField(FT_USER, pws_rec_get_field(prec, FT_USER));
-    rec.SetField(FT_NOTES, pws_rec_get_field(prec, FT_NOTES));
-    rec.SetField(FT_PASSWORD, pws_rec_get_field(prec, FT_PASSWORD));
-    rec.SetField(FT_EMAIL, pws_rec_get_field(prec, FT_EMAIL));
-    rec.SetField(FT_URL, pws_rec_get_field(prec, FT_URL));
+    for (const PwsDbField *field = prec->fields; field; field = field->next)
+    {
+        if (field->type != FT_END && field->value && *field->value)
+        {
+            rec.fields_.emplace(field->type, field->value);
+        }
+    }
+    rec.dirty_ = !rec.fields_.empty();
     return rec;
 }
 
