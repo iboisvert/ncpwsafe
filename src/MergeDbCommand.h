@@ -71,7 +71,7 @@ private:
     AccountDb base_, lhs_, rhs_, out_;
     MergeResult result_;
 
-    /** Find the password of `db`, see `docs/dev-plan.md` §6.5. Prints why if it fails */
+    /** Find the password of `db`, as `--merge-db` in the man page says. Prints why if it fails */
     bool FindPassword(AccountDb &db, bool is_copy);
     /** Read `db` with its password, and check its records. Prints why if it fails */
     bool Read(AccountDb &db);

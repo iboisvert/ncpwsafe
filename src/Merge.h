@@ -117,7 +117,7 @@ struct MergeResult
 };
 
 /**
- * Merge `lhs` and `rhs`, two edited copies of `base`. See `docs/dev-plan.md` §6.4 for the rules.
+ * Merge `lhs` and `rhs`, two edited copies of `base`. See `--merge-db` in the man page for the rules.
  * Every account must have a UUID, and a UUID can't be used twice in one file.
  * The result's records share no storage with the inputs.
  */
