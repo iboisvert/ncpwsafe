@@ -481,13 +481,11 @@ linked to a template that has `max_age_days` set (§1.3).
 - Highlight the matched text with a new `search_match` role, and show the match count in the title
   bar status ("2 of 5").
 - Search the group and URL too. Fuzzy matching is optional.
-- A previous-match key: Shift-F3, to go with F3 (U-16), where the terminal sends it, and a control
-  key that always works, since Shift-F3 doesn't reach ncpwsafe on `TERM=screen`, tmux's default
-  (see the note in `PWSafeApp::InitTUI`). Plain F3 does.
+- A previous-match key: `Alt-Q`, as in nano, to go with `Alt-W` for the next match (U-16).
 
 **U-8. Keyboard navigation polish.**
 - No type-to-jump, Vim keys (`j`/`k`, `g`/`G`) or plain letter keys for commands in the accounts
-  list (U-16). Navigation stays with the arrows, Home/End, PgUp/PgDn, Left/Right and `^F`.
+  list (U-16). Navigation stays with the arrows, Home/End, PgUp/PgDn, Left/Right and `^W`.
 - Optional: copy the URL with a key, alongside `^U` and `^P`.
 
 **U-9. Password reveal and clipboard.** Hide a shown password again after a while or when the focus
@@ -528,7 +526,8 @@ share no standard for keys (Emacs, Vim, nano and tmux all differ), so the rule i
 - **Actions keep their control keys:** add (`^A`), delete (`^D`), copy (`^U`, `^P`), save (`^S`),
   change password (`^C`) and so on. No plain letter keys and no function keys for actions.
 - **Moving around and backing out use the keys most programs share:** `Esc` to close, `Enter` for the
-  default, `Tab` between fields, `^F` to search and `F3` for the next match.
+  default, `Tab` between fields. Search uses nano's keys: `^W` to search and `Alt-W` for the next
+  match.
 
 In detail:
 - **`Esc` always backs out** of the top window: it cancels a dialog (asking first when there are
@@ -544,15 +543,23 @@ In detail:
   generator, rebuilt on `Dialog` in P5, gets the same buttons.
 - **Message boxes** get buttons too, with `Enter` pressing the default and `Esc` cancelling (U-11
   covers the drawing; the keys are this item).
-- **Search** opens with `^F` and goes to the next match with `F3`, as in most GUI programs. `/`
-  and `^L`, today's keys, keep working, so nobody's habits break, but the command bar shows `^F` and
-  `F3`. The previous-match key is U-7.
+- **Search** uses nano's keys: `^W` opens the search bar, and `Alt-W` goes to the next match, both
+  in the accounts list and in the search bar. `/` and `^L`, today's keys, are removed. The
+  previous-match key is U-7.
+- **`Alt` keys and `Esc`.** Terminals send `Alt-W` as `Esc` followed by `w`, so `ReadKey()` has to
+  tell them apart: after an `Esc`, wait up to `ESCDELAY` for another key, and return `Alt` plus that
+  key if one comes, or a plain `Esc` if not. This is why `ESCDELAY` can't be too short over a slow
+  SSH link. Terminals set to send 8-bit meta characters (`w` with the high bit set) aren't handled;
+  check how ncurses' Windows console driver reports `Alt`, and whether tmux passes it through
+  unchanged. The search bar must not insert the `w` of `Alt-W` into the query. `CommandBarWin` and
+  the help show the key as `M-W`, as nano does.
 - **The help overlay** closes with `Esc`, `^G` or `q`, and the other keys scroll it (U-6), so it no
   longer closes on any key.
 - Write the conventions in `AGENTS.md` (actions are control keys, `Esc` backs out, `Enter` takes
-  the default, `Tab` moves between fields and buttons, `^F`/`F3` search) so new windows follow
-  them, and list every key in the help and the man page (U-6). The TUI tests that send `^S`, `^X`, `/` and `^L` keep passing; add tests for `Esc`, the
-  buttons, `Enter` on the last field, `^F` and `F3`.
+  the default, `Tab` moves between fields and buttons, `^W`/`Alt-W` search) so new windows follow
+  them, and list every key in the help and the man page (U-6). The TUI tests that send `^S` and `^X`
+  keep passing; those that send `/` and `^L` change to `^W` and `Alt-W`. Add tests for `Esc`, the
+  buttons, `Enter` on the last field, and `Esc` not being taken for `Alt` when no key follows it.
 
 **U-17. Show the password in password dialogs.** Give the dialogs that take a password (the unlock
 prompt, Change Password, Change Account Database Password) a "Show password" check box, toggled
@@ -590,12 +597,13 @@ with `Space` when focused (and `^V`, the key the account dialog already uses).
 | `src/Theme.{h,cpp}` | `[theme]` overrides and `light` (U-1). |
 | `src/AccountList.{h,cpp}` | Nested groups (U-2), filtering (U-7). |
 | `src/HelpWin.{h,cpp}` | Scrolling (U-6); closes only on `Esc`, `^G` or `q` (U-16). |
-| `AccountsWin` | The detail pane layout (U-3); `^F` (U-16). |
+| `AccountsWin` | The detail pane layout (U-3); `^W` and `Alt-W` (U-16). |
 | `CommandBarWin` | Disabled actions (U-10), actions hidden from the bar but shown in the help (U-6). |
 | `Dialog` | `Esc`, buttons (U-16), check boxes, fields shown, hidden or removed at run time (U-17). |
 | `MessageBox` | Kinds and roles, built-in `y`/`n`/Esc, default button (U-11, U-16). |
 | `ChangePasswordDlg`, `ChangeDbPasswordDlg`, `SafeCombinationPromptDlg` | "Show password" check box (U-17). |
-| `SearchBarWin` | Filtering, match count, previous match (U-7); `F3` and `Esc` (U-16). |
+| `SearchBarWin` | Filtering, match count, previous match (U-7); `Alt-W` (U-16). |
+| `ReadKey()` (`Utils`) | `Alt` keys sent as `Esc` and a key (U-16). |
 | `DetailPaneWin` (new) | Read-only detail view (U-3). |
 | `Prefs` | `[theme]` overrides, `mouse`. |
 
@@ -615,7 +623,7 @@ with `Space` when focused (and `^V`, the key the account dialog already uses).
 | U-1 | `[theme]` overrides, the `light` theme if still needed, `--no-color` (§2.3). | — |
 | U-11 | Message boxes. | — |
 | U-6 | Help scrolling, and the navigation and field keys in the help. | — |
-| U-16 | Consistent keys: `Esc` everywhere, buttons in dialogs, `^F` and `F3` for search. Actions keep their control keys. | U-11 for message box buttons, U-6 for help scrolling |
+| U-16 | Consistent keys: `Esc` everywhere, buttons in dialogs, nano's search keys (`^W`, `Alt-W`). Actions keep their control keys. | U-11 for message box buttons, U-6 for help scrolling |
 | U-17 | "Show password" in the password dialogs, with no Confirm field while shown. | — |
 | U-7 / U-8 | Search and navigation polish. | — |
 | U-2 / U-4 | Nested groups, URL hosts, marks for stale passwords. | U-4's marks: P4, D2 |
