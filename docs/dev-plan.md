@@ -1,24 +1,24 @@
 # ncpwsafe development plan
 
-This plan covers six features, plus the project's other planned work:
+This plan covers the work still to do, in five features plus other planned work:
 
 1. [Password templates](#1-password-templates): named, reusable password generation settings.
-2. [UI brush-up](#2-ui-brush-up): visual grouping, highlighting, and navigation improvements.
-3. [Auto sign-off](#3-auto-sign-off): quit after a period without input, to protect a database
-   left open on an unattended computer.
+2. [UI brush-up](#2-ui-brush-up): visual grouping, highlighting, keys and navigation improvements.
+3. [Auto sign-off](#3-auto-sign-off): what's left after the first version: a warning, clearing
+   the clipboard, and keeping unsaved changes in a recovery file.
 4. [New database format](#4-new-database-format): an encrypted SQLite-based format, in a new
    library, replacing Password Safe V2 as the data store, with import from V1/V2 files.
-5. [Product releases](#5-product-releases): versioned Linux and Windows executables, with the man
-   page, published to GitHub releases from version tags.
-6. [Merge databases](#6-merge-databases): a command-line command that merges two edited copies
-   of a database with the copy they came from, account by account and field by field.
-7. [Other work](#7-other-work): known bugs, features, and backlog items that aren't part of the
-   features above. This replaces the old `TODO.md`.
+5. [Releases](#5-releases): what's left after the first release.
+6. [Other work](#6-other-work): known bugs, features, and backlog items that aren't part of the
+   features above.
 
 Each feature section describes the current state, the proposed design, and the work broken into
-milestones that can be merged on their own. [Open questions](#8-open-questions) at the end
+milestones that can be merged on their own. [Open questions](#7-open-questions) at the end
 need a decision before or during implementation. Known bugs are
 GitHub issues labelled `bug` (see "Plans and bugs" in [`AGENTS.md`](../AGENTS.md)).
+
+Work is removed from the plan once it is done; the pull requests and the git history of this file
+keep its design. What is built is described in `AGENTS.md`, the man page and the code.
 
 ---
 
@@ -30,14 +30,11 @@ GitHub issues labelled `bug` (see "Plans and bugs" in [`AGENTS.md`](../AGENTS.md
   alpha/digit, easy-to-read, digits, hex) and a length. You cannot change the character sets.
 - `GeneratePasswordDlg` steps through the compositions (Space) and lengths 4–56 in steps of 4 (`<`/`>`).
 - The CLI command `--generate-password` takes `--password-count`, `--password-length` and
-  `--password-policy`, given as a number `1..5` or as the policy's exact name (fixed in #11: a name
-  used to select the policy before it, and `0` was accepted).
+  `--password-policy`, given as a number `1..5` or as the policy's exact name.
 - No settings are saved. Each account's policy is lost when the dialog closes (requested
   items: "Save password policy to account entry", "Diceware passwords", "Fix password policies").
-- **Security issue (fixed, milestone P1):** `MakePassword()` used `RandomState` (`src/RandUtils.h`),
-  a `std::mt19937` with a 32-bit seed, and picked characters with `n % N`. It now draws from
-  `std::random_device` through `std::uniform_int_distribution`, and `RandomState` is only used for test
-  data. See the git history of `docs/ISSUES.md` (since deleted) for details.
+- `MakePassword()` draws from `std::random_device` through `std::uniform_int_distribution`.
+  `RandomState` (`src/RandUtils.h`), a seeded `std::mt19937`, is only for test data.
 
 ### 1.2 Concepts
 
@@ -189,11 +186,10 @@ line-editing code in ncpwsafe. The fork's plan is in its `internal-docs/README.m
 
 Then in ncpwsafe:
 
-- Pin the fork to a release tag in `cmake/ResolveDependencies.cmake` instead of `GIT_TAG HEAD`, so a
-  change in the fork can't silently change ncpwsafe's builds.
-- `Prefs`' read handler (`IniHandler` in `src/Prefs.cpp`) takes only keys outside sections, and
-  skips comments and sections (#29). Reading `[theme]` and `[template.NAME]` keys means telling them apart
-  by the node's section (`append_to`).
+- Update the fork's pinned commit hash in `cmake/ResolveDependencies.cmake` to take the editor.
+- `Prefs`' read handler (`IniHandler` in `src/Prefs.cpp`) takes only keys outside sections today.
+  Reading `[theme]` and `[template.NAME]` keys means telling them apart by the node's section
+  (`append_to`).
 
 Alternatives, if extending the fork turns out to be too much work: mINI
 (https://github.com/metayeti/mINI, MIT, header-only), whose README says it "only writes changes and
@@ -317,8 +313,7 @@ password-handling code.
 - Entropy estimates checked against known values (for example, 6 EFF words is about 77.5 bits).
 - Configuration: the user file when it exists (the system file ignored), the system file when it
   doesn't, neither, `-c`, and `XDG_CONFIG_HOME`.
-- Reading: comments, sections and `[template.NAME]` keys don't become preferences (the current
-  assertion failure).
+- Reading: `[template.NAME]` and `[theme]` keys reach their readers and don't become preferences.
 - Saving: `db-pathname` and every `backup.N` rewritten (old backup entries removed), comments,
   blank lines, other keys, sections and their order unchanged, other keys edited by the user during
   the session kept, the file's mode kept, and the user file created as a copy of the system file.
@@ -331,10 +326,9 @@ password-handling code.
 
 | # | Milestone | Depends on |
 |---|---|---|
-| P1 | **Done.** `MakePassword()` uses `std::random_device` instead of `RandomState`, which fixes the RNG weakness. | — |
-| P2 | `PasswordTemplate` (random kind) and built-ins; `GeneratePasswordCommand` uses them; `--password-policy` still works. | P1 |
+| P2 | `PasswordTemplate` (random kind) and built-ins; `GeneratePasswordCommand` uses them; `--password-policy` still works. | — |
 | P3 | Passphrase kind and embedded EFF word lists. | P2 |
-| C1 | Configuration files: the user or the system file, `XDG_CONFIG_HOME`, the read handler fix, and rewriting only the owned keys with the libconfini editor. | libconfini fork: line ranges and `ini_editor_*` |
+| C1 | Configuration files: the user or the system file, `XDG_CONFIG_HOME`, reading keys in sections, and rewriting only the owned keys with the libconfini editor. | libconfini fork: line ranges and `ini_editor_*` |
 | P4 | Templates in the configuration files, `--template`, `--list-templates`, `--show-template`. | P2, C1 |
 | P5 | Generate Password dialog rebuilt with the template picker. | P4, U-1 for styling |
 | P6 | Account links (`template` column and `^T`); the details dialog shows the template. | P4, P5, D2 |
@@ -345,8 +339,7 @@ password-handling code.
 
 ### 2.1 Current state
 
-The first milestones (U-1, U-2/U-4, U-5, U-6, and parts of U-9 and U-10) were done in #12. The
-status of each milestone is in §2.8.
+The UI as it is today, as background for the work in §2.4.
 
 - **Theme.** `Theme` (`src/Theme.{h,cpp}`) maps semantic roles to attributes (§2.3). Colour uses the 8
   basic colours over the terminal's own background (`use_default_colors()`). `NO_COLOR`, a terminal
@@ -373,7 +366,6 @@ status of each milestone is in §2.8.
   bar. Search (`/`), Space, Left and Right are registered too. The navigation keys (arrows,
   Home/End, PgUp/PgDn) and the field-movement keys in dialogs (`Tab`, `Shift-Tab`, `Enter`) aren't.
   The overlay doesn't scroll: rows that don't fit are cut off without a sign. Any key closes it.
-  `^G` replaced F1, which many terminals and window managers keep for their own help.
 - **Dialogs.** Built on `Dialog`: a title chip, dimmed labels, fields that can start a section (View
   Account has Account, Credentials and Notes), and the focused field highlighted (white on blue,
   or reverse video). A hidden password shows as 8 bullets whatever its length, and `^V` shows it in
@@ -408,9 +400,9 @@ status of each milestone is in §2.8.
   new password twice, in fields that show nothing as you type, and the unlock prompt shows nothing
   either. Only the account dialog can show a password (`^V`). There is no way to see what you
   typed, so the second entry is the only check against a typo (U-17).
-- **Resizing.** Every window and dialog lays out again on `KEY_RESIZE` (#9). Below
+- **Resizing.** Every window and dialog lays out again on `KEY_RESIZE`. Below
   `PWSafeApp::MIN_TERM_LINES`×`MIN_TERM_COLS` (6×20) the windows are left as ncurses truncated them.
-- **Text.** Non-ASCII account text is shown and edited correctly (#11), and `FitText()` and
+- **Text.** Non-ASCII account text is shown and edited correctly, and `FitText()` and
   `DisplayWidth()` measure it in terminal columns.
 
 ### 2.2 Goals
@@ -437,14 +429,14 @@ Code draws text with `Theme::Attr(Role)` or `ScopedAttr`, never with raw attribu
 | `KEY` / `KEY_DESC` | bold + reverse / normal | the same | Command bar and help keys |
 | `ERROR` / `WARNING` / `SUCCESS` | bold red / yellow / green | bold | `[read-only]` and `*` (warning), copy confirmation (success); `ERROR` is unused |
 
-`FIELD_FOCUS` was bold black on yellow, which was hard to read: many terminals draw bold black as
-dark grey, and many palettes draw yellow as dark orange or brown (#38). No role draws bold black
-text (`ThemeTest.NoBoldBlackText`).
+No role draws bold black text, which many terminals draw as dark grey, and none uses yellow as a
+background, which many palettes draw as dark orange or brown (`ThemeTest.NoBoldBlackText`). Keep it
+that way in `[theme]` overrides and `light`.
 
 ncurses' Windows console driver draws dim as a grey background and bold as a brighter foreground,
 which turns the black text of reverse video dark grey. So on Windows (`Theme::Terminal`) no role
 is dim, and the reverse video roles (`SELECTION`, `KEY`, the monochrome `TITLE`) aren't bold:
-labels and user names are plain text there, and the selection is black on cyan (#41).
+labels and user names are plain text there, and the selection is black on cyan.
 
 Remaining theme work:
 
@@ -460,27 +452,25 @@ Remaining theme work:
 - Roles that were planned but aren't needed yet: `field_readonly` (read-only dialogs make the fields
   uneditable but draw them the same), `selection_inactive` (only one list exists), and
   `search_match` (U-7). Add them with the feature that needs them.
-- The plan to define the colour pairs again after `KEY_RESIZE` turned out not to be needed so far; do
-  it only if a terminal is found that resets them.
+- Define the colour pairs again after `KEY_RESIZE` only if a terminal is found that resets them.
 
 ### 2.4 Remaining usability improvements
 
-Ordered from most to least useful for the effort. Done parts are left out; see §2.1.
+Ordered from most to least useful for the effort.
 
-**U-2. Grouped list: what's left.**
-- Show nested groups (`a.b.c`, the Password Safe convention) as a tree, with a heading per level.
-- Collapsed groups are not remembered between sessions (Q6): saving them would put group names in
-  the prefs file in plaintext.
+**U-2. Nested groups.** Show nested groups (`a.b.c`, the Password Safe convention) as a tree, with
+a heading per level. Collapsed groups stay forgotten when the app exits: saving them would put group
+names, which say what kinds of accounts the database holds, in the prefs file in plaintext.
 
 **U-3. Detail pane.** On wide terminals (≥ 120 columns), show the selected account's details (group,
 title, user, URL, email, notes preview; password masked) in a read-only pane on the right, so you
 don't have to open a dialog just to look. It updates as the selection moves. The single-column list
 leaves room for it.
 
-**U-4. Richer rows: what's left.** Show the URL host when there is room. Optionally mark accounts
+**U-4. Richer rows.** Show the URL host when there is room. Optionally mark accounts
 linked to a template that has `max_age_days` set (§1.3).
 
-**U-6. Help: what's left.**
+**U-6. Help.**
 - Scroll the help overlay when its rows don't fit, or at least show that some are cut off.
 - List the navigation and field-movement keys too, by registering them as actions that the command
   bar leaves out (a flag on `Action`), so the help and the man page can list every key.
@@ -495,19 +485,18 @@ linked to a template that has `max_age_days` set (§1.3).
   `PWSafeApp::InitTUI`), so use another `^` key next to `^L`.
 
 **U-8. Keyboard navigation polish.**
-- No new plain letter keys in the accounts list for now (Q7): no type-to-jump, Vim keys or
-  single-letter copy keys. Navigation stays with the arrows, Home/End, PgUp/PgDn, Left/Right and `/`.
-- Optional: copy the URL with a control key, alongside `^U` and `^P`.
+- No type-to-jump or Vim keys (`j`/`k`, `g`/`G`) in the accounts list. Navigation stays with the
+  arrows, Home/End, PgUp/PgDn, Left/Right and `/`. Plain letter keys for commands are Q11 (U-16).
+- Optional: copy the URL with a key, alongside `^U` and `^P`.
 
-**U-9. Password reveal and clipboard: what's left.** Masking (8 bullets) and `^V` to show the password
-are done, as is the copy confirmation. Left: hide a shown password again after a while or when the
-focus leaves the field, and clear the clipboard after a timeout with a countdown in the confirmation
+**U-9. Password reveal and clipboard.** Hide a shown password again after a while or when the focus
+leaves the field, and clear the clipboard after a timeout with a countdown in the confirmation
 ("Password copied, clears in 30 s"). The clipboard timeout also serves §1.3's
 `clipboard_clear_seconds` and auto sign-off's S3.
 
-**U-10. Read-only: what's left.** `*` and `[read-only]` in the title bar are done. Left: dim the
-editing commands in the command bar and the help instead of hiding them, so you can see that they
-exist. `CommandBarWin` would need a "disabled" state for actions, drawn in `MUTED`.
+**U-10. Read-only commands.** Dim the editing commands in the command bar and the help instead of
+hiding them, so you can see that they exist. `CommandBarWin` would need a "disabled" state for
+actions, drawn in `MUTED`.
 
 **U-11. Confirmations and messages.** Give `MessageBox` a kind (error, warning, confirmation,
 information) drawn with the `ERROR`/`WARNING`/`SUCCESS` roles: a coloured border or a prefix. Move the
@@ -590,165 +579,71 @@ with `Space` when focused (and `^V`, the key the account dialog already uses).
 
 ### 2.6 Code structure
 
-| File | State | Responsibility |
-|---|---|---|
-| `src/Theme.{h,cpp}` | Exists | Roles, colour pairs, symbols, `ScopedAttr`, `SetAttrs`. To add: `[theme]` overrides and `light`. |
-| `src/AccountList.{h,cpp}` | Exists | Rows, collapsing, selection and scrolling, without ncurses. To add: nested groups, filtering (U-7). |
-| `src/HelpWin.{h,cpp}` | Exists | The `^G` overlay. To add: scrolling. |
-| `src/TextArea.{h,cpp}` | Exists | Multi-line notes. |
-| `AccountsWin` | Changed | Draws the list, the title bar status and the copy confirmation. To add: the detail pane layout. |
-| `CommandBarWin` | Changed | Key caps, `^G More`. To add: disabled actions (U-10), actions hidden from the bar but shown in the help (U-6). |
-| `Dialog` | Changed | Sections, focus highlight, masks, text areas. To add: `Esc`, buttons (U-16), check boxes, fields shown, hidden or removed at run time (U-17). |
-| `MessageBox` | To change | Kinds and roles, built-in `y`/`n`/Esc, default button (U-11, U-16). |
-| `ChangePasswordDlg`, `ChangeDbPasswordDlg`, `SafeCombinationPromptDlg` | To change | "Show password" check box (U-17). |
-| `SearchBarWin` | To change | Filtering, match count, previous match (U-7). |
-| `DetailPaneWin` | New | Read-only detail view (U-3). |
-| `Prefs` | Changed | `theme`. To add: `[theme]` overrides, `mouse`. |
+| File | Change |
+|---|---|
+| `src/Theme.{h,cpp}` | `[theme]` overrides and `light` (U-1). |
+| `src/AccountList.{h,cpp}` | Nested groups (U-2), filtering (U-7). |
+| `src/HelpWin.{h,cpp}` | Scrolling (U-6); closes only on `Esc`, `^G` or `q` (U-16). |
+| `AccountsWin` | The detail pane layout (U-3); `Insert`/`Delete` (U-16). |
+| `CommandBarWin` | Disabled actions (U-10), actions hidden from the bar but shown in the help (U-6). |
+| `Dialog` | `Esc`, buttons (U-16), check boxes, fields shown, hidden or removed at run time (U-17). |
+| `MessageBox` | Kinds and roles, built-in `y`/`n`/Esc, default button (U-11, U-16). |
+| `ChangePasswordDlg`, `ChangeDbPasswordDlg`, `SafeCombinationPromptDlg` | "Show password" check box (U-17). |
+| `SearchBarWin` | Filtering, match count, previous match (U-7). |
+| `DetailPaneWin` (new) | Read-only detail view (U-3). |
+| `Prefs` | `[theme]` overrides, `mouse`. |
 
 ### 2.7 Testing
 
-- Exists: `Theme-tests.cpp` (mode selection and attributes), `AccountList-tests.cpp` (rows,
-  collapsing, selection, scrolling), `TextArea-tests.cpp`, and TUI tests for the list, the help, the
+- Unit: parsing `[theme]` overrides (valid and invalid), nested groups and filtering in
+  `AccountList`, the help overlay scrolling, and message box kinds and keys.
+- TUI tests for each item's keys and screens, next to the existing tests of the list, the help, the
   title bar and the dialogs.
-- To add with the remaining work: parsing `[theme]` overrides (valid and invalid), nested groups and
-  filtering in `AccountList`, the help overlay scrolling, and message box kinds and keys.
 - Manual checklist for each milestone: the terminal matrix in §2.5, resizing in every window,
   read-only mode, and an empty database.
 
 ### 2.8 Milestones
 
-| # | Milestone | Depends on | Status |
-|---|---|---|---|
-| U-1 | `Theme` and roles, colour enabled, existing windows switched to roles. | — | Done in #12, except `[theme]` overrides, `light` and `--no-color` (§2.3) |
-| U-5 | Command bar overhaul. | U-1 | Done in #12: key caps and `^G More`. The status went to the title bar instead. |
-| U-6 | `^G` help overlay. | U-5 | Done in #12, except scrolling and listing the navigation keys |
-| U-2 / U-4 | Grouped accounts list with richer rows. | U-1 | Done in #12, except nested groups and URL hosts |
-| U-9 / U-10 | Masking and indicators. | U-1 | Masking, `^V`, sections, focus, `*`/`[read-only]` and copy confirmation done in #12. Left: re-hiding, clipboard timeout, dimmed read-only commands |
-| U-11 | Message boxes. | U-1 | To do |
-| U-7 / U-8 | Search and navigation polish. | U-2 | To do. Search already expands collapsed groups; U-8 adds no plain letter keys (Q7). |
-| U-3 | Detail pane. | U-2 | To do |
-| U-12 / U-13 / U-14 | Mouse, minimum-size handling, first-run help. | — | To do |
-| U-15 | Open the account's URL. | — | To do |
-| U-16 | Consistent keys: `Esc` everywhere, buttons in dialogs, `Insert`/`Delete` in the list. | U-11 for message box buttons | To do. Plain letter keys depend on Q11. |
-| U-17 | "Show password" in the password dialogs, with no Confirm field while shown. | — | To do |
+| # | Milestone | Depends on |
+|---|---|---|
+| U-1 | `[theme]` overrides, the `light` theme if still needed, `--no-color` (§2.3). | — |
+| U-11 | Message boxes. | — |
+| U-6 | Help scrolling, and the navigation and field keys in the help. | — |
+| U-16 | Consistent keys: `Esc` everywhere, buttons in dialogs, `Insert`/`Delete` in the list. Plain letter keys depend on Q11. | U-11 for message box buttons, U-6 for help scrolling |
+| U-17 | "Show password" in the password dialogs, with no Confirm field while shown. | — |
+| U-7 / U-8 | Search and navigation polish. | — |
+| U-2 / U-4 | Nested groups, URL hosts, marks for stale passwords. | U-4's marks: P4, D2 |
+| U-9 / U-10 | Re-hiding a shown password, the clipboard timeout, dimmed read-only commands. | — |
+| U-3 | Detail pane. | — |
+| U-12 / U-13 / U-14 | Mouse, minimum-size handling, first-run help. | — |
+| U-15 | Open the account's URL. | — |
 
 ---
 
 ## 3. Auto sign-off
 
-Protects a user who walks away from the computer with ncpwsafe running: after a period with no
-input, ncpwsafe quits and discards any unsaved changes. The default period is 5 minutes, and it can
-be changed in the preferences file. This replaces the old `TODO.md` item "Close db after timeout".
-S1 was done in #13. §3.7 plans keeping the unsaved changes in an encrypted recovery file instead of
-discarding them, for the user to restore or throw away the next time they open the database.
+Protects a user who walks away from the computer with ncpwsafe running.
 
 ### 3.1 Current state
 
-S1 was done in #13, mostly as designed below. Where it differs:
+After the `auto-sign-off` pref's period without a key press (default `5m`, `0` is off), ncpwsafe
+discards unsaved changes, wipes the database from memory, clears the screen and exits 124
+(`EXIT_AUTO_SIGN_OFF`), with a message on stderr. Time asleep counts. See "Auto sign-off" in
+`AGENTS.md` for how it works, and the man page for the preference. Left: the warning (S2), clearing
+the clipboard (S3) and the recovery file (S4).
 
-- The timer, the `AutoSignOff` exception and the preference parsing are in `src/AutoSignOff.{h,cpp}`
-  rather than `src/IdleTimer.{h,cpp}`. Every modal loop reads keys with `ReadKey()` (`wget_wch`),
-  which throws `AutoSignOff` when the timer expires.
-- The exit status is `EXIT_AUTO_SIGN_OFF` (124, the status GNU `timeout(1)` uses), not a new
-  `ResultCode`. `main()` prints the message.
-- The clock is `CLOCK_BOOTTIME` where it exists (checked with `#ifdef`, not in CMake), otherwise
-  `CLOCK_MONOTONIC`, and `GetTickCount64()` on Windows.
-- `AccountDb::Wipe()` wipes the database password and the records when `PWSafeApp::Show()` catches
-  the sign-off.
-- Tests: `IdleTimer` and preference parsing in `test/AutoSignOff-tests.cpp`, and
-  `tui/test_auto_sign_off.py`. The `auto-sign-off` preference is documented in the man page (#14).
+### 3.2 Warning and clipboard
 
-Left: the countdown warning (S2), clearing the clipboard (S3) and the recovery file (S4).
+- **Warning before sign-off (S2).** For the last 30 seconds (or less, for short periods), show a
+  countdown in the command bar: "Signing off in 30 s, press any key to stay". The key that cancels
+  the warning is discarded rather than acted on, so pressing `^D` to stay doesn't delete an account.
+- **Clear the clipboard (S3).** A password copied with `^P` stays on the clipboard after sign-off.
+  Clear the clipboard on sign-off if ncpwsafe copied a secret during the session. This shares code
+  with the clipboard timeout in §1.3 and U-9.
+- Tests: TUI tests with `auto-sign-off = 2s` in the test's preferences file, as
+  `tui/test_auto_sign_off.py` does.
 
-### 3.2 Behaviour
-
-- After the configured period without a keystroke, in any window or dialog, ncpwsafe signs off:
-  1. It discards unsaved changes without asking. It doesn't save them to the database, because a
-     half-finished edit may not be what the user wants written. S4 (§3.7) saves them to a recovery
-     file instead, for the user to review.
-  2. It wipes the secrets it holds (see §3.3).
-  3. It clears the screen, so the last screen (which may show a password) isn't left in the terminal,
-     then restores the terminal with `endwin()`.
-  4. It prints `ncpwsafe: signed off after 5 minutes without input` to stderr, followed by
-     `Unsaved changes were discarded.` when the database had changes.
-  5. It exits with a new, distinct `ResultCode` (for example `RC_AUTO_SIGN_OFF`), so a wrapper
-     script can tell a sign-off from a normal exit or an error.
-- Only key presses count as activity. `KEY_RESIZE` and read timeouts don't reset the timer.
-- The timer runs for the whole TUI session (`Operation::OPEN_DB`), including the unlock prompt, where
-  signing off loses nothing. The CLI commands are not affected.
-- Read-only databases are signed off in the same way.
-- Sign-off works from any depth: a message box over a dialog over the accounts list, or the search bar.
-- **Sleep and suspend count as idle time.** Measure time with `CLOCK_BOOTTIME`, which keeps counting
-  while the computer is suspended. `CLOCK_MONOTONIC` stops during suspend on Linux, and the wall
-  clock jumps when the time is set. After a resume the first timer check signs off, so a laptop that
-  is closed and reopened later doesn't show the database. Fall back to `CLOCK_MONOTONIC` where
-  `CLOCK_BOOTTIME` doesn't exist (check for it in CMake, like the `HAVE_SYS_*` checks in `config.h`).
-
-### 3.3 Design
-
-| New or changed | Responsibility |
-|---|---|
-| `src/IdleTimer.{h,cpp}` (new) | `Touch()`, `Expired()`, `Remaining()`. Takes the period and a clock function, so tests can pass a fake clock. A period of 0 never expires. |
-| `PWSafeApp` | Owns the `IdleTimer`, set from prefs in `Init()`. Provides one key-reading function for every modal loop (below). Catches the sign-off and cleans up in `Show()`. |
-| `Utils` `ReadKey()`, and the loops in `AccountsWin`, `MessageBox`, `HelpWin`, `GeneratePasswordDlg` | Move every `wgetch()` call to the shared key reader. |
-| `Prefs` | New `AUTO_SIGN_OFF` key with a doc comment and a default in `DEFAULTS`. |
-| `AccountDb` | Wipe the password and secret fields (`FT_PASSWORD`, and probably `FT_NOTES`) with the volatile `memset` in `Utils.cpp`. |
-| `ResultCode` | `RC_AUTO_SIGN_OFF`. |
-
-- **Shared key reader.** Something like `int PWSafeApp::ReadKey(WINDOW *win, wchar_t &wch)` that sets
-  `wtimeout(win, …)` to the time left (at most 1 s), reads with `wget_wch()`, and loops on a timeout.
-  It returns only real keys, after calling `Touch()`, so the loops that stop on `ERR` keep working.
-  When the timer has expired it starts the sign-off.
-- **Leaving the loops.** Throw an `AutoSignOff` exception from the key reader and catch it in
-  `PWSafeApp::Show()`. Unwinding runs the destructors of every open window and dialog, including
-  `ScopedResizeHandler`. Before relying on this, check that each window and dialog frees its ncurses
-  objects (forms, menus, panels, windows) in its destructor, and that `Dialog` scrambles its buffers
-  with `RandomizeBuffers()` in its destructor and not only on the close paths. The alternative, a new
-  `DialogResult::SIGN_OFF` returned through every loop, touches more code and is easy to miss in
-  one loop.
-- Don't use `SIGALRM`: a signal handler can't safely call ncurses or unwind the stack.
-- Write the preferences as on a normal exit (last database, backup list); they hold no secrets.
-
-### 3.4 Preference
-
-```ini
-# Quit after this long without input, discarding unsaved changes. 0 turns auto sign-off off.
-auto-sign-off = 5m
-```
-
-- The value is a number with an optional unit: `s` (seconds), `m` (minutes) or `h` (hours). A number
-  without a unit is minutes, so `auto-sign-off = 5` also works. The default is `5m`.
-- Seconds let the end-to-end tests use a short period in Release builds, which is what CI runs,
-  without a hidden test-only setting.
-- An invalid or negative value uses the default and logs a warning. It doesn't turn the feature off.
-- Because the default is on, users with an existing preferences file get auto sign-off without
-  changing it. Mention this in the release notes.
-
-### 3.5 Optional follow-ups
-
-- **Warning before sign-off.** For the last 30 seconds (or less, for short periods), show a countdown
-  in the command bar: "Signing off in 30 s, press any key to stay". The key that cancels the warning
-  is discarded rather than acted on, so pressing `^D` to stay doesn't delete an account.
-- **Clear the clipboard.** A password copied with `^P` stays on the clipboard after sign-off. Clear
-  the clipboard on sign-off if ncpwsafe copied a secret during the session. This shares code with the
-  clipboard timeout idea in §1.3 and U-9.
-
-### 3.6 Testing
-
-- `IdleTimer` unit tests with a fake clock: expiry, `Touch()` resetting the period, a period of 0
-  never expiring, and a clock that jumps forward (a suspend) expiring at once.
-- Preference parsing: `5`, `5m`, `90s`, `1h`, `0`, `-1`, `abc`, an empty value, and a missing key.
-- TUI test `tui/test_auto_sign_off.py`, with `auto-sign-off = 2s` written to the preferences file in
-  the test's temporary `$HOME`:
-  - The app exits by itself (`wait_exit()`) with the new exit code, and the message is shown.
-  - After an unsaved edit, the database is unchanged (`assertDbContains`).
-  - It signs off with the account details dialog or a message box open.
-  - Key presses keep it open: use a longer period (for example 4 s) and send a harmless key every
-    second, so the test isn't sensitive to timing.
-- Manual check: suspend the computer for longer than the period, resume, and check that ncpwsafe has
-  signed off.
-
-### 3.7 Recovery file for unsaved changes
+### 3.3 Recovery file for unsaved changes
 
 Today a sign-off loses every unsaved change. With this feature, ncpwsafe saves the changes to an
 encrypted recovery file next to the database, and offers them back the next time the database is
@@ -775,7 +670,7 @@ worth keeping a second copy of every secret in memory. `ClearDirty()` (on save) 
 
 #### On sign-off
 
-- If the database has unsaved changes, write them to the recovery file before wiping memory (§3.3),
+- If the database has unsaved changes, write them to the recovery file before wiping memory (`AccountDb::Wipe()`),
   then wipe as today. A database without changes, or a read-only one, writes nothing.
 - The recovery file holds:
   - each added or changed account, as a whole row, so that it can be put back if it has been deleted
@@ -880,14 +775,13 @@ worth keeping a second copy of every secret in memory. `ClearDirty()` (on save) 
   - A recovery file with a different password, a damaged one, and one for another database.
 - CLI tests: `--export-db` warns when a recovery file exists.
 
-### 3.8 Milestones
+### 3.4 Milestones
 
-| # | Milestone | Depends on | Status |
-|---|---|---|---|
-| S1 | `IdleTimer`, the `auto-sign-off` preference, the shared key reader, sign-off by exception, wiping secrets, the exit code and message, and the tests. Document the preference in the man page. | — | Done in #13; documented in the man page in #14 |
-| S2 | Countdown warning in the command bar. | S1 | |
-| S3 | Clear the clipboard on sign-off. | S1; shares code with a clipboard timeout | |
-| S4 | Recovery file: per-field change tracking, saving the changes on sign-off, and merging them into the database when it is opened (§3.7). | S1, D2 (the recovery file is a `.ncpwsafe` file with the `changes` table); uses the help window's scrolling (U-6) | |
+| # | Milestone | Depends on |
+|---|---|---|
+| S2 | Countdown warning in the command bar. | — |
+| S3 | Clear the clipboard on sign-off. | Shares code with a clipboard timeout (U-9) |
+| S4 | Recovery file: per-field change tracking, saving the changes on sign-off, and merging them into the database when it is opened (§3.3). | D2 (the recovery file is a `.ncpwsafe` file with the `changes` table); uses the help window's scrolling (U-6) |
 
 ---
 
@@ -898,7 +792,7 @@ database, encrypted and authenticated as a whole. Support for the format is buil
 library, like libpwsafe, which ncpwsafe imports with `FetchContent`. A new import command, in the CLI
 and the TUI, converts a Password Safe V1 or V2 file to the new format.
 
-The library is `libncpwsafe` (C prefix `ncpw_`), and its files use the extension `.ncpwsafe` (Q8).
+The library is `libncpwsafe` (C prefix `ncpw_`), and its files use the extension `.ncpwsafe` and the magic `NCPWSAFE`.
 
 ### 4.1 Why replace V2
 
@@ -1049,7 +943,7 @@ CREATE TABLE entry_fields (      -- Fields without a column, kept so import is l
     value    BLOB NOT NULL
 );
 
-CREATE TABLE changes (           -- Recovery files only (§3.7); empty in a database
+CREATE TABLE changes (           -- Recovery files only (§3.3); empty in a database
     uuid   BLOB NOT NULL CHECK (length(uuid) = 16),   -- The account's UUID
     change TEXT NOT NULL CHECK (change IN ('added', 'changed', 'deleted')),
     field  INTEGER,              -- For 'changed': the field type; NULL otherwise
@@ -1060,7 +954,7 @@ CREATE TABLE changes (           -- Recovery files only (§3.7); empty in a data
 - Text is UTF-8. Notes keep their line breaks exactly as stored (§2.1).
 - `entry_fields` holds V2 fields the schema has no column for (`FT_NAME`, `FT_FILEPATH`, unknown
   types), so nothing is lost on import, and an export back to V2 (D5) can write them again.
-- `changes` records the change state of every field for recovery files (§3.7): a recovery file has
+- `changes` records the change state of every field for recovery files (§3.3): a recovery file has
   `meta.kind = 'recovery'`, the changed accounts in `entries`, and one row in `changes` for each added
   or deleted account and each changed field. A deleted account has a row in `changes` but none in
   `entries`. The library opens a recovery file only when asked for one, so it can't be mistaken for a
@@ -1134,7 +1028,7 @@ ASan and UBSan.
   found by `ncpw_file_is_ncpwsafe()`, then by trying libpwsafe.
 - **V1/V2 files** open read-only, with a message offering to import them (§4.8). ncpwsafe no longer
   writes V1/V2 files.
-- **Create a new database** (an item in §7.2): the TUI offers it when the database in the prefs or
+- **Create a new database:** the TUI offers it when the database in the prefs or
   on the command line doesn't exist, asking for the password twice; the CLI gets `--create-db`.
 - **`--change-password`** works on new-format files only; for a V1/V2 file it says to import it
   first. **`--export-db`** reads both. **`--test-db`** and the `e2e-mkdb` test helper write the new
@@ -1144,6 +1038,11 @@ ASan and UBSan.
 - **Result codes:** map the library's codes into `ResultCode`, with distinct messages for an incorrect
   password, a corrupt file, a file from a newer version, and a file in use.
 - **Backups** (`backup-before-save`, `backup-count`) work unchanged: they copy the encrypted file.
+- **`--merge-db`** carries over on `AccountRecords`, with these differences: the `template` column
+  is merged as a field; the timestamps (`created_at`, `modified_at`, `password_modified_at`) aren't,
+  or every account changed in both copies would conflict on them, so the output takes `created_at`
+  from base and the others from the copy whose change it took (the later of the two when fields came
+  from both). `entry_fields` rows are merged as fields keyed by their type.
 - **Dependencies:** libsodium (pkg-config, and vcpkg for Windows), through the library. Update
   `AGENTS.md`, the README, CI and the devcontainers.
 - **Docs:** the man page gets the import and create commands and a FILES entry for the format,
@@ -1211,7 +1110,7 @@ ncpwsafe --import [--password-file=PATH] [--keep-password]
 
 | # | Milestone | Depends on |
 |---|---|---|
-| D1 | `libncpwsafe`: format spec, create/open/save/close, password change, entries and meta API, locking, tests and fuzzing. Rename ncpwsafe's own `libncpwsafe` OBJECT target first (Q8). | — |
+| D1 | `libncpwsafe`: format spec, create/open/save/close, password change, entries and meta API, locking, tests and fuzzing. Rename ncpwsafe's own `libncpwsafe` OBJECT target first (for example to `ncpwsafe_core`), so the targets don't clash. | — |
 | D2 | ncpwsafe on the library: `FieldType`, `AccountDb` for both formats, V1/V2 read-only, create database (CLI and TUI), `--change-password`, `--export-db`, `--test-db`, `e2e-mkdb`, new default path. | D1 |
 | D3 | `--import` in the CLI. | D2 |
 | D4 | Import from the TUI. | D3 |
@@ -1219,453 +1118,46 @@ ncpwsafe --import [--password-file=PATH] [--keep-password]
 
 ---
 
-## 5. Product releases
+## 5. Releases
 
-Publish ncpwsafe as ready-to-run executables, so users don't have to build it and its dependencies
-from source. Pushing a version tag (`v*`) builds, tests and packages ncpwsafe for Linux and Windows
-and attaches the packages, with the man page, to a GitHub release.
+Version 0.9.0 is released. Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds,
+tests and packages ncpwsafe for Linux (static except glibc) and Windows (static CRT), writes
+`SHA256SUMS` and makes a draft GitHub release; `docs/release-process.md` has the steps. Left:
 
-### 5.1 Current state
-
-R1 to R4 are built, but no release has been made yet: the first is made by pushing the tag
-`v0.9.0` (see Releasing in `README.md`). Try the workflow first with a dry run.
-
-- The version is `0.9.0` in the top-level `project()`. `-V`/`--version` prints it, and
-  `cmake/CheckReleaseVersion.cmake` fails unless a tag is `v` followed by it.
-- `libpwsafe` and `libconfini` are pinned to commit hashes in `cmake/ResolveDependencies.cmake`;
-  neither fork has tags yet.
-- `.github/workflows/release.yml` runs on `v*` tags, and by hand with a dry-run input. It builds
-  and tests the Linux package on ubuntu-22.04 and the Windows package with the static CRT, makes
-  `SHA256SUMS`, and creates a draft release from a tag. `build.yml` no longer runs on tags, and
-  also builds the static preset. Neither workflow has run on GitHub yet.
-- `cmake/MakePackage.cmake` makes the packages with `cmake --install`; `release.package` tests it.
-- Linux: the `x64-linux-gcc-static-release` preset links every dependency except glibc
-  statically (§5.5). libpwsafe uses OpenSSL's libcrypto, not nettle as this plan first said:
-  ncpwsafe links ncurses, ICU and libcrypto.
-- README screenshots: `docs/images/linux/` and `docs/images/windows/`, taken with
-  `docs/images/make-screenshots.py`, on both platforms by the `Screenshots` workflow (§5.8).
-
-### 5.2 Goals
-
-- A tag is a release: one push of `vX.Y.Z` produces the GitHub release, with no manual steps except
-  writing the release notes.
-- A release can be rebuilt: the tag pins ncpwsafe's own dependencies.
-- The Linux executable runs on any reasonably recent x86-64 distro, without installing libraries.
-- The Windows executable runs on a stock Windows 10 or later, without installing anything.
-- Users can check what they downloaded: checksums for every file.
-
-### 5.3 Versions
-
-- [Semantic versioning](https://semver.org): `MAJOR.MINOR.PATCH`, starting from `0.9.0`. Before 1.0,
-  a minor version may change behaviour or the database format; say so in the release notes.
-- The version in `project()` stays the source of truth. The release job fails when the tag isn't
-  `v` followed by that version, so a release can't go out with the wrong version in `--version`
-  and the man page.
-- Add `-V`/`--version`: print `ncpwsafe X.Y.Z` and exit 0. Add it to `--help` and the man page
-  (`cli.man_page` checks this).
-- Pin `libpwsafe` and `libconfini` to tags or commit hashes in `cmake/ResolveDependencies.cmake`
-  (the same change is planned for libconfini in §1.4). A release of either fork is then a deliberate
-  change to ncpwsafe.
-
-### 5.4 Packages
-
-| File | Contents |
-|---|---|
-| `ncpwsafe-X.Y.Z-linux-x86_64.tar.gz` | `ncpwsafe/bin/ncpwsafe`, `ncpwsafe/share/man/man1/ncpwsafe.1`, `README.md`, `LICENSE` |
-| `ncpwsafe-X.Y.Z-windows-x64.zip` | `ncpwsafe\ncpwsafe.exe`, `README.md`, `LICENSE`, and the man page rendered to text or HTML (`mandoc -Thtml`), since Windows has no `man` |
-| `SHA256SUMS` | The SHA-256 of each package |
-
-- Build the archives with `cmake --install` into a staging directory, then archive it. This needs
-  the `install(TARGETS ncpwsafe)` rule from R1, and keeps the packages and a source install
-  the same. CPack can make the archives, but a few lines of shell are simpler to read; pick one in
-  R2.
-- ncpwsafe is GPLv3, and the statically linked libraries are GPL-compatible (ncurses is MIT-style,
-  ICU is under the Unicode licence, OpenSSL 3 is Apache 2.0). Include their licence notices in the
-  packages, in a `THIRD-PARTY-LICENSES` file, and link to the source of the tag in the release.
-- Name the Linux runtime need in the release notes and the README: `xclip` (and an X or XWayland
-  display) to copy to the clipboard. Windows uses the native clipboard.
-- Mention auto sign-off's default of 5 minutes in the first release's notes (§3.4).
-
-### 5.5 Linux build
-
-**Decision (R3):** link everything statically except glibc, rather than build against musl. The
-executable is built on ubuntu-22.04 with `-static-libstdc++ -static-libgcc` and the static
-libraries of Ubuntu's `-dev` packages, so it needs glibc 2.35 or newer and nothing else. ICU's
-data library isn't linked in, as ncpwsafe's ICU functions don't need it: stripped, the
-executable is about 6 MB. The static ncurses looks for terminfo in `/etc/terminfo`,
-`/lib/terminfo` and `/usr/share/terminfo`, as Ubuntu's does; no built-in fallback entries.
-The original musl plan follows, for reference.
-
-- Link every dependency statically, so the executable runs on other distros than the CI runner's
-  Ubuntu: ncursesw with formw/menuw/panelw, ICU, nettle, libpwsafe, libconfini.
-- glibc is hard to link fully statically (`getpwnam` and locales load modules at run time), so build
-  against musl in an Alpine container and link fully statically. The alternative, everything except
-  glibc statically, ties the executable to the build machine's glibc version or later.
-  - Check that `SetUtf8CtypeLocale()` works with musl, whose locale support is minimal but always
-    UTF-8 capable.
-  - Check terminal support: a static ncurses needs a terminfo database at run time. Build it to look
-    in the usual places (`/usr/share/terminfo`, `/lib/terminfo`, `/etc/terminfo`) and fall back to
-    built-in entries for the common terminals (`--with-fallbacks=xterm-256color,screen,tmux,linux`
-    or similar), so it works when the paths differ.
-- ICU's data library is large (about 30 MB). Check the executable's size, and whether the features
-  ncpwsafe uses (UTF-8 conversion and case folding) work with a reduced data set built with ICU's
-  data filter.
-- Add a `x64-linux-gcc-static-release` preset (and toolchain settings) to `CMakePresets.json`. It
-  may need the dependencies built from source in the container rather than found with pkg-config.
-- Run the CLI and TUI end-to-end tests against the static executable in the container, then run its
-  `--version` and `--generate-password` on a different distro image (for example Debian and Fedora)
-  as a smoke test.
-
-### 5.6 Windows build
-
-- Switch the release build to the static CRT (`x64-windows-static`, release only, as an overlay
-  triplet like `vcpkg/triplets/x64-windows-static-md-release.cmake`), so the Visual C++
-  Redistributable isn't needed. Set `CMAKE_MSVC_RUNTIME_LIBRARY` to match in
-  `cmake/toolchain-windows-msvc.cmake`.
-- Code signing: an unsigned executable gets SmartScreen warnings. Leave it unsigned at first and say
-  so in the release notes; consider signing later (Q10).
-
-### 5.7 Workflow
-
-- Keep `build.yml` for pull requests and `main`. Add `release.yml`, run on `v*` tags only, or add
-  release jobs to `build.yml` behind `if: startsWith(github.ref, 'refs/tags/v')`, sharing the vcpkg
-  cache steps. Prefer a separate workflow if the jobs differ much (the Linux release job runs in an
-  Alpine container, unlike the Ubuntu CI jobs).
-- Jobs: check the version against the tag; build, test and package for Linux and for Windows; then a
-  job that needs both, downloads their artifacts, writes `SHA256SUMS` and creates a **draft** GitHub
-  release with `gh release create --draft`. Publishing the draft after writing the notes is the one
-  manual step.
-- Give only the last job `contents: write`; the build jobs keep read-only permissions.
-- Consider [artifact attestations](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations)
+- **R5 (optional).** [Artifact attestations](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations)
   (`actions/attest-build-provenance`), so users can check that a package was built by the workflow
-  from the tag. It's cheap to add and suits a password manager.
-
-### 5.8 README screenshots
-
-Add two screenshots to `README.md`, near the top, so visitors to the repository and the release
-page can see what ncpwsafe looks like before downloading it:
-
-1. The accounts list: a few groups, one collapsed, with an account selected, the title bar and the
-   command bar.
-2. Editing an account: the account details dialog over the accounts list, with the password masked
-   and a notes field of more than one line.
-
-- Use a made-up database only, never a real one. Add a fixture for it, for example
-  `test/e2e/fixtures/screenshot.tsv`, with believable groups and accounts (Banking, Email, Shopping,
-  Work) and made-up user names, so the screenshots can be taken again after a UI change.
-- Take them in a common terminal at about 100×30, with the default theme in colour, and crop to the
-  terminal window. Save them as PNG in `docs/images/` (`accounts-list.png`, `edit-account.png`; now
-  `docs/images/linux/` and `docs/images/windows/`, taken by the `Screenshots` workflow) and
-  keep each file small (optimise with `oxipng` or similar).
-- Give each image alt text that describes what it shows.
-- Retake the screenshots when a UI change makes them out of date. Add a line to `AGENTS.md` next to
-  the man page note.
-- Optional: script the screenshots with `tmuxdriver` (open the fixture, collapse a group, open an
-  account) and a terminal-to-image tool, so they can be retaken with one command. Only worth it if
-  the UI keeps changing.
-
-### 5.9 Testing
-
-- The release workflow runs the full CTest suite on each platform before packaging, as CI does.
-- CLI test for `--version`: prints the version from `config.h` and exits 0.
-- Test the workflow without publishing: run it on a `v0.0.0-test` style tag in a fork, or with
-  `workflow_dispatch` and a dry-run input that skips creating the release.
-- Manual check for each release: download both packages, check `SHA256SUMS`, open a database, copy
-  a password, and read the man page.
-- R6 (done in #27): run the TUI tests on Windows. They run with MSYS2's tmux, which hosts
-  `ncpwsafe.exe` in a pseudo console (ConPTY), so the tests run unchanged on both platforms
-  (`test/README.md`). It comes before R7, so that the package checks cover both platforms.
-- R7: run the TUI tests against the packages downloaded from the draft release, so the checks
-  cover the files users get and not only the build CI packaged them from. `test/e2e/e2elib.py`
-  already takes the executable from `NCPWSAFE`, but the tests also need `E2E_MKDB` (the
-  `e2e-mkdb` helper, built from source) and the values `test/e2e/CMakeLists.txt` sets
-  (`NCPWSAFE_VERSION`, `NCPWSAFE_MAN_PAGE`), and are only run through CTest. Make them runnable
-  from a source checkout with a downloaded executable (a script or a CMake option that points
-  `NCPWSAFE` at it), and add the step to `docs/release-process.md` §5.
-
-### 5.10 Milestones
-
-| # | Milestone | Depends on | Status |
-|---|---|---|---|
-| R1 | `--version`; `install(TARGETS ncpwsafe)`; pin `libpwsafe` and `libconfini`; the version-against-tag check. | — | Done (commit hashes, as the forks have no tags) |
-| R2 | Release workflow: Windows package (static CRT), and the current dynamically linked Linux build packaged as is, labelled for the runner's Ubuntu version; `SHA256SUMS`; draft release. | R1 | Done, with R3's Linux package; not yet run on GitHub |
-| R3 | Statically linked Linux build (musl), tested on other distros, replacing R2's Linux package. | R2 | Done, with glibc instead of musl (§5.5) |
-| R4 | README screenshots of the accounts list and of editing an account (§5.8). | — | Done, scripted |
-| R5 | Optional: attestations, Windows code signing, distro packages (AUR, a Debian package). | R2 | |
-| R6 | TUI tests on Windows (§5.9), with MSYS2's tmux. | R2 | Done (#27) |
-| R7 | Run the TUI tests on their own against a release package downloaded from GitHub, Linux and Windows (§5.9). | R6 | |
-
----
-
-## 6. Merge databases
-
-Copies of one database edited apart, on a laptop and a phone for example, can't be brought back
-together today except by hand. Add a command-line-only command that merges two edited copies with the
-copy they both came from, as a source control tool's three-way merge does, but per account and per
-field.
-
-### 6.1 Current state
-
-M1 is done, as designed below: `--merge-db` (`Merge.{h,cpp}`, `MergeDbCommand.{h,cpp}`), with unit
-tests in `test/Merge-tests.cpp` and CLI tests in `cli.merge_db`. Where it differs or adds detail:
-
-- "Base's order" is the order of the accounts in base's file, not sorted as the accounts list sorts
-  them. libpwsafe lists the records it reads last to first, so `AccountDb::ReadRecords()` reverses
-  them, and `AccountDb::WriteDb()` now writes the records in the collection's order (it used to
-  write them last to first).
-- No backup is made of an output file that `--force` replaces, unlike a save in the TUI
-  (`backup-before-save`); the man page says so.
-- `MergeDbCommand` tries every password it knows on a copy before prompting for it: the
-  `--password-file` password, base's, then lhs's for rhs.
-- A copy's prompt that can't be shown, because there's no terminal, fails with
-  `the password of --password-file doesn't open rhs.dat, and there is no terminal to prompt for its
-  password on`.
-- The warning about accounts with the same name also covers an account renamed in a copy to the
-  name of another (`in base and renamed in rhs`).
-- A V1 database can't be made in the CLI tests (`e2e-mkdb` writes V2), so its error is unit-tested
-  only (`MergeDbCommand::CheckRecords()`).
-
-### 6.2 Command line
-
-```
---merge-db --base=FILE --lhs=FILE --rhs=FILE {-o FILE | --out=FILE} [--force] [--password-file=FILE]
-
---base=FILE       The database both copies were made from
---lhs=FILE        One edited copy
---rhs=FILE        The other edited copy
--o,--out=FILE     The merged database to write
---force           Overwrite the output database if it exists
-```
-
-All four files are required, and the command has no user interface. The output is given with the
-short `-o FILE` or the long `--out=FILE`, as for `--export-db`. `--force` is always required when the
-output file exists, whatever the file is: without it, an existing output file is an error and
-nothing is read.
-
-The output may be the same file as an input: `--out=laptop.dat --force` merges into the lhs copy, and
-`--out=accounts.dat --force` into base. That's safe because the three inputs are read whole, and the
-merge done, before anything is written, and `pws_db_write()` writes a temporary file in the same
-directory that replaces the output only once the whole write succeeds. A conflict or any other error
-leaves the file as it was. The output exists in that case, so it needs `--force` like any other. The
-inputs may also name the same file as each other, though that's of little use.
-
-### 6.3 Matching accounts
-
-Accounts are matched by UUID only. Two accounts are the same account when they have the same UUID,
-whatever their group and title; accounts with the same name and different UUIDs are different
-accounts. So merging only works on copies of one V2 database, which share its UUIDs.
-
-### 6.4 Merge rules
-
-For each UUID in any of the three files:
-
-| In base | In lhs | In rhs | Result |
-|---|---|---|---|
-| yes | yes | yes | Merged field by field, below |
-| yes | yes | no | Deleted in rhs, if lhs didn't change it; if lhs changed it, a conflict |
-| yes | no | yes | Deleted in lhs, if rhs didn't change it; if rhs changed it, a conflict |
-| yes | no | no | Deleted in both |
-| no | yes | no | Added in lhs: copied |
-| no | no | yes | Added in rhs: copied |
-| no | yes | yes | Added in both: copied once if the two are the same, field for field; otherwise a conflict |
-
-"Changed" means that any field differs from base. Field by field, for each field of the account
-except the UUID:
-
-| lhs | rhs | Result |
-|---|---|---|
-| same as base | same as base | base's value |
-| changed | same as base | lhs's value |
-| same as base | changed | rhs's value |
-| changed | changed, to the same value | that value, reported as from both |
-| changed | changed, to different values | a conflict |
-
-- A missing field and an empty field are the same value, so a field that one copy wrote empty and
-  another left out isn't a change. Otherwise values are compared byte for byte: no case folding, no
-  trimming, line breaks in notes as stored.
-- Group and title are fields like the others: renaming an account in one copy and changing its
-  password in the other merges both changes. Moving an account to another group is a change of its
-  group.
-- The database password is merged the same way, as if it were one more field: the output gets
-  base's password, unless one copy changed it, in which case it gets that copy's. Both copies
-  changing it to different passwords is a conflict.
-- The output has base's accounts in base's order, then the accounts added in lhs, then those added
-  in rhs, each in its file's order.
-
-Conflicts are errors. A conflict stops the merge: nothing is written, and the command exits with
-status 2 (other errors exit 1, as now). The merge still runs to the end, so that every conflict is
-reported at once, not one per run.
-
-### 6.5 Passwords
-
-There are three databases to open and a fourth to write, and a password is never taken
-as an option value.
-
-- On a terminal, the command prompts for base's password, then tries it on lhs and rhs, and prompts
-  for a copy only if that password doesn't open it (`Password for laptop.dat:`). Usually the copies
-  share the password and there's one prompt.
-- With `--password-file`, that password is tried on all three. A copy it doesn't open is prompted for
-  on the terminal; without a terminal, the command fails, naming the file.
-- The output's password is the merged database password above, so the output needs no prompt of its
-  own.
-
-### 6.6 Report
-
-On success, a summary goes to stdout: the accounts added, changed and deleted, with
-the copy each change came from, and the number of accounts left as they were in base. Each list is
-sorted by group and title, as in the accounts list, and names accounts by `GROUP/TITLE` as they are
-in the output (in base, for a deleted account). It never shows a field's value, only field names and
-account names.
-
-```
-Merged accounts.dat (base), laptop.dat (lhs) and phone.dat (rhs)
-into merged.dat: 16 accounts
-
-Added
-  + Streaming/Netflix         rhs
-  + Travel/Car rental         lhs
-Changed
-  ~ Banking/Chequing          Password (rhs)
-  ~ Banking/Savings           Password (lhs, rhs, same change)
-  ~ Email/Work mail           User (lhs), Notes (rhs)
-  ~ Work/CI server            Title (lhs, was Build server)
-Deleted
-  - Travel/Hotel rewards      rhs
-Unchanged from base
-    10 accounts
-```
-
-- A section with nothing in it is left out. When nothing changed at all, the report says so:
-  `No changes: merged.dat is a copy of accounts.dat (15 accounts)`.
-- A change of the database password is a line of its own under Changed: `~ Database password (rhs)`.
-- Field names are the ones the account details dialog uses (Group, Title, User, Password, URL, Email,
-  Notes). A field ncpwsafe has no name for is shown by its type number (`Field 0x65`).
-- **Warnings** go to stderr after the report, and don't change the exit status. The merge can give
-  two accounts with different UUIDs the same group and title, when both copies added a `Netflix`
-  account separately for example:
-
-  ```
-  Warning: 2 accounts are named Streaming/Netflix, added in lhs and in rhs.
-  Open merged.dat and rename or delete one of them.
-  ```
-
-### 6.7 Errors
-
-On any error nothing is written, and the message, on stderr, says what was wrong and what
-to do about it, as far as the command can tell. Conflicts are listed together, with the file names,
-not lhs and rhs:
-
-```
-ncpwsafe: 4 conflicts, merged.dat was not written
-
-  Banking/Chequing
-    Password      changed in laptop.dat and in phone.dat, to different values
-  Email/Work mail
-    deleted in phone.dat, but changed in laptop.dat (User)
-  Streaming/Netflix (UUID 0123456789ABCDEF0123456789ABCDEF)
-    added in laptop.dat and in phone.dat, with different Password, URL
-  Database password
-    changed in laptop.dat and in phone.dat, to different passwords
-
-To resolve a conflict, open laptop.dat or phone.dat in ncpwsafe and change the account
-in one of them back to what it is in accounts.dat, or to what it is in the other copy,
-then merge again. Change a database password with --change-password.
-```
-
-- An account in a conflict is named by its group and title in base, or in lhs when it isn't in base.
-  The UUID is added when that name isn't unique in the file it comes from, so the account can be
-  found.
-- The other errors, each with its fix:
-
-| Error | Message says |
-|---|---|
-| An option missing | which ones: `--merge-db needs --base, --lhs, --rhs and -o; --rhs is missing` |
-| The output exists, without `--force` | `merged.dat exists: pass --force to overwrite it` |
-| A file missing, unreadable or not a Password Safe database | the file and the reason, as opening a database does now |
-| An incorrect password | the file, and that the password is wrong for it |
-| A file with accounts without a UUID (Password Safe V1) | that merging needs copies of one V2 database: open the original in ncpwsafe and save it with `^S`, which converts it to V2, then make the copies from it |
-| Two accounts with the same UUID in one file | the file, the UUID and both accounts' names |
-| lhs or rhs has no UUID in common with base | that it doesn't look like a copy of base, and to check the file names: two unrelated databases would merge into a union of everything, which is never what was meant |
-| The output can't be written | the file and the reason, as `--export-db` does |
-
-### 6.8 Memory
-
-Three databases' passwords and records are in memory at once, plus the merged records. All
-of them are wiped (`AccountDb::Wipe()`) on every way out of the command, errors and conflicts
-included. The merged records share no storage with the inputs, so each copy is wiped on its own.
-
-### 6.9 Code structure
-
-- `src/Merge.{h,cpp}`: `MergeResult Merge(const AccountRecords &base, const AccountRecords &lhs, const AccountRecords &rhs)`,
-  a pure function with no I/O. `MergeResult` holds the merged records, the source of each account and
-  each changed field (base, lhs, rhs or both), the deleted accounts and the conflicts. The database
-  password is merged by a small function of its own next to it.
-- `MergeDbCommand`: opens the three databases, with the password rule above, calls `Merge()`, checks
-  for conflicts, writes the output and prints the report. `FormatReport(const MergeResult &)` and
-  `FormatConflicts(...)` return strings, so they can be unit-tested.
-- `ReadDbPassword()` reads one password today; the merge needs the try-then-prompt rule for several
-  files. The prompt goes through a function the tests can replace, as in X1.
-- `main.cpp`: the usual `options[]`, `ParseArgs`, `ValidateArgs`, `Usage`, `InputProgArgs`,
-  `ProgArgs` and `DEFAULT_*` changes, for `--merge-db`, `--base`, `--lhs` and `--rhs` (`-o`/`--out`
-  and `--force` exist already). `man/ncpwsafe.1.in`: the command, its options, the matching rule, the
-  report, conflicts and exit status 2 under EXIT STATUS. `cli.man_page` fails until the options are
-  documented.
-- `ResultCode`: a new `RC_ERR_MERGE_CONFLICT`, which `main()` turns into exit status 2.
-
-### 6.10 Testing
-
-- Unit (`Merge-tests.cpp`): every row of both tables in §6.4; a missing field against an empty one;
-  one account taking fields from both copies; a rename in one copy with a password change in the
-  other; the database password rules; output order; several conflicts reported in one result; two
-  merged accounts with the same name (the warning). `FormatReport()` and `FormatConflicts()` against
-  the examples above, including the empty sections and the no-change case.
-- CLI (`cli.merge_db`): a merge with an addition, a change and a deletion from each side, checked
-  with `--export-db`; the report on stdout; a conflict exits 2 and leaves no output file; an existing
-  output without `--force`; `--out` naming the lhs copy and `-o` naming base, with `--force`, and a conflict that leaves
-  that input unchanged; a missing option; a
-  copy with a different password, answered at a prompt (`start_on_terminal()`, skipped on Windows)
-  and, without a terminal, the failure naming the file.
-- The tests need three databases that share UUIDs. `e2e-mkdb` gives every account a new UUID
-  today: let a fixture start with a `uuid` column (a header line `# uuid<TAB>group<TAB>title...`
-  saying so), so `merge-base.tsv`, `merge-lhs.tsv` and `merge-rhs.tsv` can list the same accounts.
-
-### 6.11 With the new format
-
-Under D2 the merge carries over on `AccountRecords`, with these differences: the `template` column
-is merged as a field; the timestamps (`created_at`, `modified_at`, `password_modified_at`) aren't,
-or every account changed in both copies would conflict on them, so the output takes `created_at`
-from base and the others from the copy whose change it took (the later of the two when fields came
-from both). `entry_fields` rows are merged as fields keyed by their type.
-
-### 6.12 Milestones
+  from the tag: cheap to add, and it suits a password manager. Windows code signing (Q10). Distro
+  packages (AUR, a Debian package).
+- **R7. Test the packages users get.** Run the TUI tests against the packages downloaded from the
+  draft release, so the checks cover the files users get and not only the build CI packaged them
+  from. `test/e2e/e2elib.py` already takes the executable from `NCPWSAFE`, but the tests also need
+  `E2E_MKDB` (the `e2e-mkdb` helper, built from source) and the values `test/e2e/CMakeLists.txt` sets
+  (`NCPWSAFE_VERSION`, `NCPWSAFE_MAN_PAGE`), and are only run through CTest. Make them runnable from
+  a source checkout with a downloaded executable (a script or a CMake option that points `NCPWSAFE`
+  at it), on Linux and Windows, and add the step to `docs/release-process.md`.
+- Release notes: say when a release changes behaviour or, before 1.0, the database format.
 
 | # | Milestone | Depends on |
 |---|---|---|
-| M1 | **Done.** `Merge`, `MergeDbCommand`, the options, the report, the error messages, man page and tests, as above. | — |
-
-M1 needs nothing from the new format (§4); §6.11 says how D2 changes it.
+| R5 | Optional: attestations, Windows code signing, distro packages. | — |
+| R7 | Run the TUI tests on their own against a release package downloaded from GitHub, Linux and Windows. | — |
 
 ---
 
-## 7. Other work
+## 6. Other work
 
 Items from the old `TODO.md` that the features above don't cover. Items they do cover are listed
-in §7.4.
+in §6.4.
 
-### 7.1 Bugs
+### 6.1 Bugs
 
-- Crash if the terminal doesn't support UTF-8. Probably fixed by #11, which links the wide-character
-  ncurses libraries and sets a UTF-8 `LC_CTYPE` (falling back to `C.UTF-8`) when the user's locale
-  isn't UTF-8. Still to check: a system with no UTF-8 locale installed, where
-  `SetUtf8CtypeLocale()` fails, and a terminal that can't show UTF-8 such as the `TERM=linux`
-  console. The ASCII fallback in §2.5 covers the rest.
-- Other known bugs are GitHub issues labelled `bug` (see "Plans and bugs" in [`AGENTS.md`](../AGENTS.md)). The bugs found
-  while writing the end-to-end tests were fixed in #11.
+- Known bugs are GitHub issues labelled `bug` (see "Plans and bugs" in [`AGENTS.md`](../AGENTS.md)).
+- Still to check: no crash when the terminal doesn't support UTF-8, on a system with no UTF-8 locale
+  installed (where `SetUtf8CtypeLocale()` fails) and on a terminal that can't show UTF-8, such as the
+  `TERM=linux` console. The wide-character ncurses libraries and the UTF-8 `LC_CTYPE` fallback should
+  cover it, and the ASCII fallback in §2.5 the rest. Record what fails as a bug.
 
-### 7.2 Features
-
-- ~~Create a new database.~~ Part of the new format (§4.7, D2).
-- ~~Product releases.~~ Now a feature of its own (§5).
+### 6.2 Features
 
 #### Export selected accounts (X1)
 
@@ -1775,67 +1267,42 @@ iterates `AccountRecords` and writes the matches, so no second copy of the passw
 X1 needs nothing from the new format. The selection works on `AccountRecords`, so D2 carries it over
 without change.
 
-### 7.3 Backlog
+### 6.3 Backlog
 
 - Move strings to a string resource file for i18n.
   - Check the library used by pwsafe-cli.
 - YubiKey support. The new format's key slots (§4.4) leave room for it.
 
-### 7.4 Covered by this plan
+### 6.4 Covered by this plan
 
 | Old `TODO.md` item | Where |
 |---|---|
 | Diceware passwords | §1, passphrase kind (P3) |
 | Fix password policies | §1 (P2) |
 | Save password policy to account entry | §1, account links (P6) |
-| Close db after timeout (test by putting the computer to sleep) | §3 auto sign-off (S1) |
-| Update the CI/CD pipeline for product releases | §5 product releases |
 
-"Colors", "Improve command bar", "F1 Help" and "Display user name in account list" were done in #12.
+## 7. Open questions
 
-## 8. Open questions
-
-- ~~**Q1. Several databases.**~~ Settled: templates belong to the user, defined by hand in the
-  configuration files, and each account names its template in the new format's `template` column (§1.4, §4.5).
-  Links are per database by construction, and every database shares the user's templates.
-- ~~**Q2. Template links in the database.**~~ Settled by the new format (§4): the database stores
-  the template name of each account; the templates themselves stay in the configuration files.
-- ~~**Q3. Replace `menu` in `AccountsWin`?**~~ Settled in #12: `AccountsWin` draws the list itself
-  from `AccountList`, without the `menu` library.
-- ~~**Q4. Config path mismatch.**~~ Settled: the default preferences file is `ncpwsafe.ini`
-  (`~/.config/ncpwsafe/ncpwsafe.ini`, or `%APPDATA%\ncpwsafe\ncpwsafe.ini` on Windows), set by
-  `DEFAULT_CONFIG_FILE` in `src/ProgArgs.cpp`. The unused `NCPWSAFE_CONFIG_FILE` CMake variable was
-  removed. A file at the old path, `ncpwsafe-config.ini`, isn't read; rename it.
-- ~~**Q5. Enter on the unlock prompt.**~~ Settled: `Enter` on the password field submitting the
-  unlock prompt is intended (commit 01e1621), so the old `TODO.md` bug is dropped.
-- ~~**Q6. Remember collapsed groups?**~~ Settled: no. Saving them in the prefs file would put group
-  names there in plaintext, and group names say what kinds of accounts the database holds. Collapsed
-  groups stay in memory only and are forgotten when the app exits (U-2).
-- ~~**Q7. Plain letter keys in the accounts list.**~~ Settled: no new plain letter keys for now.
-  Type-to-jump, Vim keys (`j`/`k`, `g`/`G`) and quick-copy keys (`u`/`p`/`l`) are all left out (U-8).
-- ~~**Q8. Names.**~~ Settled: the library is `libncpwsafe` with the C prefix `ncpw_`, and files
-  use the extension `.ncpwsafe` and the magic `NCPWSAFE`. ncpwsafe's own OBJECT library target is
-  also called `libncpwsafe` today (`src/CMakeLists.txt`); rename it (for example to `ncpwsafe_core`)
-  before pulling in the new library, so the targets don't clash.
+Settled questions are removed; their answers are written into the sections above.
 
 - **Q9. Recovery file name.** Replace the database's extension (`accounts.ncpwsafe-tmp`), as first
   proposed, or append to the whole name (`accounts.dat.ncpwsafe-tmp`)? Replacing it makes two
   databases that differ only in extension share one recovery file, so one sign-off can overwrite the
   other's changes. Appending avoids that, and also makes it obvious which database a recovery file
-  belongs to (§3.7).
+  belongs to (§3.3).
 - **Q10. Windows code signing.** Sign `ncpwsafe.exe`, so SmartScreen doesn't warn on first run?
   It needs a certificate (a yearly cost, or a free signing service for open-source projects such as
-  SignPath) and a secret in the workflow. Unsigned is fine for the first releases (§5.6).
-- **Q11. Plain letter keys after all?** Q7 left them out, but control keys are awkward to type
-  (U-16). The accounts list has no text field, so plain letters there can't clash with typing,
-  except with type-to-jump, which Q7 also left out. Options: plain letters for the common commands
+  SignPath) and a secret in the workflow. Unsigned is fine for now (R5, §5).
+- **Q11. Plain letter keys in the accounts list?** The plan left them out so far, but control keys
+  are awkward to type (U-16). The accounts list has no text field, so plain letters there can't clash with typing,
+  except with type-to-jump, which U-8 leaves out. Options: plain letters for the common commands
   (`a` add, `d` delete, `u`/`p` copy, `s` save, `q` quit), with the control keys kept as shortcuts;
   function keys as in Midnight Commander (`F2` save, `F10` quit), which some terminals and
   `TERM=screen` don't deliver reliably (see U-7's note on Shift-F3); or only the buttons, `Esc`,
   `Insert` and `Delete` of U-16. Dialogs keep control keys either way, since their fields take
   letters.
 
-## 9. Suggested order
+## 8. Suggested order
 
 1. **D1 → D4** (new format, library, import): the data store everything else builds on.
 2. **C1**, **P2 → P4** (configuration files, templates and CLI): the CLI half of templates without UI
@@ -1844,5 +1311,5 @@ without change.
    (consistent keys) and **U-17** (show password), which touch the same windows.
 4. **P5, P6**: the template picker and account links, built on the theme.
 5. **U-7/U-8** (search and navigation), then the remaining U items, S2, S3, S4 and D5.
-6. **X1** (export selected accounts) can be done at any point: it doesn't depend on the other work.
-   **M1** (merge databases, §6) is done.
+6. **X1** (export selected accounts), **R5** and **R7** can be done at any point: they don't depend
+   on the other work.
