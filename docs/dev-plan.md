@@ -390,6 +390,24 @@ status of each milestone is in §2.8.
 - **Message boxes.** `MessageBox` wraps its text to the terminal and stays centered, but uses no theme
   roles: errors, warnings and confirmations all look the same. `y`/`n` are handled by a key handler
   passed in by each caller (`YesNoKeyHandler`, `YesNoCancelKeyHandler` in `AccountsWin.cpp`).
+- **Keys.** Almost every command is a control key, and the keys for closing differ from window to
+  window (U-16):
+  - Dialogs save with `^S` and close with `^X`; `Esc` does nothing in them, nor in the accounts
+    list, the password generator or message boxes.
+  - `Esc` cancels the search (as does `^X`), and the help overlay says `Esc Close`, but any key
+    closes it.
+  - Message boxes close with `Enter` or answer with `y`/`n`; the save error box cancels with `^X`.
+  - No dialog has buttons, so the keys are the only way to save or cancel, and `Enter` moves to the
+    next field (except on the unlock prompt, where it unlocks).
+  - `ESCDELAY` isn't set, so ncurses waits its default of a second after `Esc` to tell it from the
+    start of an escape sequence: an `Esc` key would feel slow as things stand.
+  - Some keys clash with what users expect from elsewhere: `^C` changes a password rather than
+    copying or interrupting, and `^P` copies the password in the list but generates one in the
+    Change Password dialog.
+- **Password dialogs.** Change Password (account) and Change Account Database Password ask for the
+  new password twice, in fields that show nothing as you type, and the unlock prompt shows nothing
+  either. Only the account dialog can show a password (`^V`). There is no way to see what you
+  typed, so the second entry is the only check against a typo (U-17).
 - **Resizing.** Every window and dialog lays out again on `KEY_RESIZE` (#9). Below
   `PWSafeApp::MIN_TERM_LINES`×`MIN_TERM_COLS` (6×20) the windows are left as ncurses truncated them.
 - **Text.** Non-ASCII account text is shown and edited correctly (#11), and `FitText()` and
@@ -515,6 +533,52 @@ when the account has no URL or the browser can't be started. As with `NCPWSAFE_X
 environment variable replace the opener, so that the TUI tests can check the URL it gets. The
 command bar, the help, the man page and the TUI tests need the new key.
 
+**U-16. Consistent, convenient keys.** The same key should do the same thing in every window, and
+the common actions shouldn't need a control key. Today's control keys stay as shortcuts, so that
+nobody's habits break.
+- **`Esc` always backs out** of the top window: it cancels a dialog (asking first when there are
+  changes, like `^X` today), answers "no" or cancels a message box, closes the help and the password
+  generator, and cancels the search. In the accounts list it does nothing, so that pressing it once
+  too often doesn't quit. Set a short `ESCDELAY` (`set_escdelay()`, about 50 ms, unless the user set
+  the `ESCDELAY` environment variable) so `Esc` acts at once; check that the arrow and function keys
+  still work over SSH and in tmux with it.
+- **Buttons in dialogs.** Draw `Save` and `Cancel` (or `Close` for a read-only dialog) at the bottom
+  of every `Dialog`, after the last field in the `Tab` order and drawn with `FIELD_FOCUS` when
+  focused. `Enter` on a button presses it; `Enter` on the last field moves to the default button
+  (`Save`), so filling a dialog in is a series of `Enter`s. `^S` and `^X` keep working. The password
+  generator, rebuilt on `Dialog` in P5, gets the same buttons.
+- **Message boxes** get buttons too, with `Enter` pressing the default and `Esc` cancelling (U-11
+  covers the drawing; the keys are this item).
+- **The accounts list** uses the usual editing keys alongside the control keys: `Insert` to add,
+  `Delete` to delete, and `Enter` to view as today. Whether to add plain letter keys for the rest
+  (copy, save, quit) is Q11.
+- **The help overlay** closes with `Esc`, `^G` or `q`, and the other keys scroll it (U-6), so it no
+  longer closes on any key.
+- Write the conventions in `AGENTS.md` (`Esc` backs out, `Enter` takes the default, `Tab` moves
+  between fields and buttons) so new windows follow them, and list every key in the help and the man
+  page (U-6). The TUI tests that send `^S`/`^X` keep passing; add tests for `Esc`, the buttons and
+  `Enter` on the last field.
+
+**U-17. Show the password in password dialogs.** Give the dialogs that take a password (the unlock
+prompt, Change Password, Change Account Database Password) a "Show password" check box, toggled
+with `Space` when focused (and `^V`, the key the account dialog already uses).
+- While it is checked, the password fields show their text in the `SECRET` style, and the Confirm
+  field is removed (or, if `Dialog` can't drop a row easily, disabled and drawn in `MUTED`): you can
+  see the password, so typing it twice adds nothing, and validation doesn't compare the two.
+- While it is unchecked, the fields show bullets as you type (rather than nothing, as today), and
+  the Confirm field is required as now. Unchecking it clears the Confirm field, so the password has
+  to be typed again to be checked.
+- It starts unchecked every time, so a password isn't shown to someone looking over your shoulder
+  unless you ask. Don't save the choice in the prefs.
+- A generated password (`^P` in Change Password) fills the field and checks the box, so you see what
+  was generated.
+- Out of scope: the terminal prompts of `--change-password` and `--test-db`, which can't show the
+  password as you type and keep asking twice.
+- Needs: a check box field in `Dialog` (a one-row field drawn as `[x]`/`[ ]`), showing and hiding a
+  field's text at run time (the account dialog's `^V` already switches between bullets and text),
+  and removing or disabling a field at run time. Tests: unit tests for the validation with and
+  without the box, and TUI tests for each dialog.
+
 ### 2.5 Accessibility and compatibility
 
 - Never use colour as the only signal: every role in §2.3 keeps a bold, underline, reverse or symbol
@@ -534,8 +598,9 @@ command bar, the help, the man page and the TUI tests need the new key.
 | `src/TextArea.{h,cpp}` | Exists | Multi-line notes. |
 | `AccountsWin` | Changed | Draws the list, the title bar status and the copy confirmation. To add: the detail pane layout. |
 | `CommandBarWin` | Changed | Key caps, `^G More`. To add: disabled actions (U-10), actions hidden from the bar but shown in the help (U-6). |
-| `Dialog` | Changed | Sections, focus highlight, masks, text areas. |
-| `MessageBox` | To change | Kinds and roles, built-in `y`/`n`/Esc, default button (U-11). |
+| `Dialog` | Changed | Sections, focus highlight, masks, text areas. To add: `Esc`, buttons (U-16), check boxes, fields shown, hidden or removed at run time (U-17). |
+| `MessageBox` | To change | Kinds and roles, built-in `y`/`n`/Esc, default button (U-11, U-16). |
+| `ChangePasswordDlg`, `ChangeDbPasswordDlg`, `SafeCombinationPromptDlg` | To change | "Show password" check box (U-17). |
 | `SearchBarWin` | To change | Filtering, match count, previous match (U-7). |
 | `DetailPaneWin` | New | Read-only detail view (U-3). |
 | `Prefs` | Changed | `theme`. To add: `[theme]` overrides, `mouse`. |
@@ -564,6 +629,8 @@ command bar, the help, the man page and the TUI tests need the new key.
 | U-3 | Detail pane. | U-2 | To do |
 | U-12 / U-13 / U-14 | Mouse, minimum-size handling, first-run help. | — | To do |
 | U-15 | Open the account's URL. | — | To do |
+| U-16 | Consistent keys: `Esc` everywhere, buttons in dialogs, `Insert`/`Delete` in the list. | U-11 for message box buttons | To do. Plain letter keys depend on Q11. |
+| U-17 | "Show password" in the password dialogs, with no Confirm field while shown. | — | To do |
 
 ---
 
@@ -1759,13 +1826,22 @@ without change.
 - **Q10. Windows code signing.** Sign `ncpwsafe.exe`, so SmartScreen doesn't warn on first run?
   It needs a certificate (a yearly cost, or a free signing service for open-source projects such as
   SignPath) and a secret in the workflow. Unsigned is fine for the first releases (§5.6).
+- **Q11. Plain letter keys after all?** Q7 left them out, but control keys are awkward to type
+  (U-16). The accounts list has no text field, so plain letters there can't clash with typing,
+  except with type-to-jump, which Q7 also left out. Options: plain letters for the common commands
+  (`a` add, `d` delete, `u`/`p` copy, `s` save, `q` quit), with the control keys kept as shortcuts;
+  function keys as in Midnight Commander (`F2` save, `F10` quit), which some terminals and
+  `TERM=screen` don't deliver reliably (see U-7's note on Shift-F3); or only the buttons, `Esc`,
+  `Insert` and `Delete` of U-16. Dialogs keep control keys either way, since their fields take
+  letters.
 
 ## 9. Suggested order
 
 1. **D1 → D4** (new format, library, import): the data store everything else builds on.
 2. **C1**, **P2 → P4** (configuration files, templates and CLI): the CLI half of templates without UI
    work.
-3. **U-11** (message boxes) and the rest of **U-6** (help scrolling, navigation keys).
+3. **U-11** (message boxes) and the rest of **U-6** (help scrolling, navigation keys), then **U-16**
+   (consistent keys) and **U-17** (show password), which touch the same windows.
 4. **P5, P6**: the template picker and account links, built on the theme.
 5. **U-7/U-8** (search and navigation), then the remaining U items, S2, S3, S4 and D5.
 6. **X1** (export selected accounts) can be done at any point: it doesn't depend on the other work.
