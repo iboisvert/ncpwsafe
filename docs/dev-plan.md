@@ -481,12 +481,13 @@ linked to a template that has `max_age_days` set (§1.3).
 - Highlight the matched text with a new `search_match` role, and show the match count in the title
   bar status ("2 of 5").
 - Search the group and URL too. Fuzzy matching is optional.
-- A previous-match key. Shift-F3 doesn't reach ncpwsafe on `TERM=screen` (see the note in
-  `PWSafeApp::InitTUI`), so use another `^` key next to `^L`.
+- A previous-match key: Shift-F3, to go with F3 (U-16), where the terminal sends it, and a control
+  key that always works, since Shift-F3 doesn't reach ncpwsafe on `TERM=screen`, tmux's default
+  (see the note in `PWSafeApp::InitTUI`). Plain F3 does.
 
 **U-8. Keyboard navigation polish.**
-- No type-to-jump or Vim keys (`j`/`k`, `g`/`G`) in the accounts list. Navigation stays with the
-  arrows, Home/End, PgUp/PgDn, Left/Right and `/`. Plain letter keys for commands are Q11 (U-16).
+- No type-to-jump, Vim keys (`j`/`k`, `g`/`G`) or plain letter keys for commands in the accounts
+  list (U-16). Navigation stays with the arrows, Home/End, PgUp/PgDn, Left/Right and `^F`.
 - Optional: copy the URL with a key, alongside `^U` and `^P`.
 
 **U-9. Password reveal and clipboard.** Hide a shown password again after a while or when the focus
@@ -522,9 +523,14 @@ when the account has no URL or the browser can't be started. As with `NCPWSAFE_X
 environment variable replace the opener, so that the TUI tests can check the URL it gets. The
 command bar, the help, the man page and the TUI tests need the new key.
 
-**U-16. Consistent, convenient keys.** The same key should do the same thing in every window, and
-the common actions shouldn't need a control key. Today's control keys stay as shortcuts, so that
-nobody's habits break.
+**U-16. Consistent keys.** The same key should do the same thing in every window. TUI programs
+share no standard for keys (Emacs, Vim, nano and tmux all differ), so the rule is:
+- **Actions keep their control keys:** add (`^A`), delete (`^D`), copy (`^U`, `^P`), save (`^S`),
+  change password (`^C`) and so on. No plain letter keys and no function keys for actions.
+- **Moving around and backing out use the keys most programs share:** `Esc` to close, `Enter` for the
+  default, `Tab` between fields, `^F` to search and `F3` for the next match.
+
+In detail:
 - **`Esc` always backs out** of the top window: it cancels a dialog (asking first when there are
   changes, like `^X` today), answers "no" or cancels a message box, closes the help and the password
   generator, and cancels the search. In the accounts list it does nothing, so that pressing it once
@@ -538,15 +544,15 @@ nobody's habits break.
   generator, rebuilt on `Dialog` in P5, gets the same buttons.
 - **Message boxes** get buttons too, with `Enter` pressing the default and `Esc` cancelling (U-11
   covers the drawing; the keys are this item).
-- **The accounts list** uses the usual editing keys alongside the control keys: `Insert` to add,
-  `Delete` to delete, and `Enter` to view as today. Whether to add plain letter keys for the rest
-  (copy, save, quit) is Q11.
+- **Search** opens with `^F` and goes to the next match with `F3`, as in most GUI programs. `/`
+  and `^L`, today's keys, keep working, so nobody's habits break, but the command bar shows `^F` and
+  `F3`. The previous-match key is U-7.
 - **The help overlay** closes with `Esc`, `^G` or `q`, and the other keys scroll it (U-6), so it no
   longer closes on any key.
-- Write the conventions in `AGENTS.md` (`Esc` backs out, `Enter` takes the default, `Tab` moves
-  between fields and buttons) so new windows follow them, and list every key in the help and the man
-  page (U-6). The TUI tests that send `^S`/`^X` keep passing; add tests for `Esc`, the buttons and
-  `Enter` on the last field.
+- Write the conventions in `AGENTS.md` (actions are control keys, `Esc` backs out, `Enter` takes
+  the default, `Tab` moves between fields and buttons, `^F`/`F3` search) so new windows follow
+  them, and list every key in the help and the man page (U-6). The TUI tests that send `^S`, `^X`, `/` and `^L` keep passing; add tests for `Esc`, the
+  buttons, `Enter` on the last field, `^F` and `F3`.
 
 **U-17. Show the password in password dialogs.** Give the dialogs that take a password (the unlock
 prompt, Change Password, Change Account Database Password) a "Show password" check box, toggled
@@ -584,12 +590,12 @@ with `Space` when focused (and `^V`, the key the account dialog already uses).
 | `src/Theme.{h,cpp}` | `[theme]` overrides and `light` (U-1). |
 | `src/AccountList.{h,cpp}` | Nested groups (U-2), filtering (U-7). |
 | `src/HelpWin.{h,cpp}` | Scrolling (U-6); closes only on `Esc`, `^G` or `q` (U-16). |
-| `AccountsWin` | The detail pane layout (U-3); `Insert`/`Delete` (U-16). |
+| `AccountsWin` | The detail pane layout (U-3); `^F` (U-16). |
 | `CommandBarWin` | Disabled actions (U-10), actions hidden from the bar but shown in the help (U-6). |
 | `Dialog` | `Esc`, buttons (U-16), check boxes, fields shown, hidden or removed at run time (U-17). |
 | `MessageBox` | Kinds and roles, built-in `y`/`n`/Esc, default button (U-11, U-16). |
 | `ChangePasswordDlg`, `ChangeDbPasswordDlg`, `SafeCombinationPromptDlg` | "Show password" check box (U-17). |
-| `SearchBarWin` | Filtering, match count, previous match (U-7). |
+| `SearchBarWin` | Filtering, match count, previous match (U-7); `F3` and `Esc` (U-16). |
 | `DetailPaneWin` (new) | Read-only detail view (U-3). |
 | `Prefs` | `[theme]` overrides, `mouse`. |
 
@@ -609,7 +615,7 @@ with `Space` when focused (and `^V`, the key the account dialog already uses).
 | U-1 | `[theme]` overrides, the `light` theme if still needed, `--no-color` (§2.3). | — |
 | U-11 | Message boxes. | — |
 | U-6 | Help scrolling, and the navigation and field keys in the help. | — |
-| U-16 | Consistent keys: `Esc` everywhere, buttons in dialogs, `Insert`/`Delete` in the list. Plain letter keys depend on Q11. | U-11 for message box buttons, U-6 for help scrolling |
+| U-16 | Consistent keys: `Esc` everywhere, buttons in dialogs, `^F` and `F3` for search. Actions keep their control keys. | U-11 for message box buttons, U-6 for help scrolling |
 | U-17 | "Show password" in the password dialogs, with no Confirm field while shown. | — |
 | U-7 / U-8 | Search and navigation polish. | — |
 | U-2 / U-4 | Nested groups, URL hosts, marks for stale passwords. | U-4's marks: P4, D2 |
@@ -1293,14 +1299,6 @@ Settled questions are removed; their answers are written into the sections above
 - **Q10. Windows code signing.** Sign `ncpwsafe.exe`, so SmartScreen doesn't warn on first run?
   It needs a certificate (a yearly cost, or a free signing service for open-source projects such as
   SignPath) and a secret in the workflow. Unsigned is fine for now (R5, §5).
-- **Q11. Plain letter keys in the accounts list?** The plan left them out so far, but control keys
-  are awkward to type (U-16). The accounts list has no text field, so plain letters there can't clash with typing,
-  except with type-to-jump, which U-8 leaves out. Options: plain letters for the common commands
-  (`a` add, `d` delete, `u`/`p` copy, `s` save, `q` quit), with the control keys kept as shortcuts;
-  function keys as in Midnight Commander (`F2` save, `F10` quit), which some terminals and
-  `TERM=screen` don't deliver reliably (see U-7's note on Shift-F3); or only the buttons, `Esc`,
-  `Insert` and `Delete` of U-16. Dialogs keep control keys either way, since their fields take
-  letters.
 
 ## 8. Suggested order
 
