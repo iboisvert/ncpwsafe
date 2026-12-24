@@ -7,7 +7,7 @@
 bool DefaultMessageBoxKeyHandler(int ch, DialogResult &result)
 {
     result = DialogResult::OK;
-    return ch == '\n';
+    return ch == '\n' || ch == KEY_ENTER || ch == KEY_ESC;
 }
 
 /** Space between the window edge and the message, including the border */

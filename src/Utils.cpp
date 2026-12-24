@@ -82,23 +82,30 @@ bool ReadPasswordFile(const std::string &pathname, std::string &password)
     return ok;
 }
 
+std::string FieldText(const FIELD *field)
+{
+    char *buf = field_buffer(field, 0);
+    if (buf == nullptr)
+    {
+        return {};
+    }
+    const size_t len = strlen(buf);
+    std::string text(buf, len);
+    ZeroMemory(buf, len);
+    return rtrim(text);
+}
+
 void ZeroFieldsBuffer(FIELD **fields)
 {
-    int rows = 0, cols = 0;
-    char *cbuf = nullptr;
-
     for (FIELD *field = *fields; field != nullptr; ++fields, field = *fields)
     {
-        if (HasFieldOpts(field, O_STATIC))
+        // The multibyte copy of the text that ncurses made last
+        if (char *buf = field_buffer(field, 0))
         {
-            field_info(field, &rows, &cols, nullptr, nullptr, nullptr, nullptr);
+            ZeroMemory(buf, strlen(buf));
         }
-        else
-        {
-            dynamic_field_info(field, &rows, &cols, nullptr);
-        }
-        cbuf = field_buffer(field, 0);
-        ZeroMemory(cbuf, static_cast<size_t>(rows) * static_cast<size_t>(cols));
+        // The field's own buffer, and the windows that ncurses copies the text through
+        set_field_buffer(field, 0, "");
     }
 }
 
@@ -399,6 +406,34 @@ static int WaitForKey(WINDOW *win, wint_t &key)
     }
 }
 
+/**
+ * After an `Esc`, the key that the terminal sent with it, if any: `Alt` and a key comes as
+ * `Esc` and the key. With the keypad on, ncurses has already waited `ESCDELAY` for a key after
+ * the `Esc` (it might have started an escape sequence), so a key sent with it is already read
+ * and this doesn't wait. Any other key is put back, to be read next.
+ * @returns `KEY_ALT()` of the key, or `KEY_ESC`
+ */
+static int EscOrAltKey(WINDOW *win)
+{
+    wint_t next = 0;
+    wtimeout(win, 0);
+    const int rc = wget_wch(win, &next);
+    wtimeout(win, -1);
+    if (rc == CURSES_OK && next >= ' ' && next < 0x7f)
+    {
+        return KEY_ALT(static_cast<char>(next));
+    }
+    if (rc == KEY_CODE_YES)
+    {
+        ungetch(static_cast<int>(next));
+    }
+    else if (rc == CURSES_OK)
+    {
+        unget_wch(static_cast<wchar_t>(next));
+    }
+    return KEY_ESC;
+}
+
 int ReadKey(WINDOW *win, wchar_t &wch)
 {
     wint_t key = 0;
@@ -406,6 +441,10 @@ int ReadKey(WINDOW *win, wchar_t &wch)
     if (rc == KEY_CODE_YES)
     {
         return static_cast<int>(key);
+    }
+    if (rc == CURSES_OK && key == static_cast<wint_t>(KEY_ESC) && win != nullptr)
+    {
+        return EscOrAltKey(win);
     }
     if (rc == CURSES_OK)
     {

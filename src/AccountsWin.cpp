@@ -239,7 +239,8 @@ AccountsWin::AccountsWin(PWSafeApp &app, WINDOW *win) : app_(app), win_(win)
         {~CBOPTS_READONLY, "^S", "Save and exit", "Save changes to the database and exit"},
         {"^X", "Exit", "Exit without saving changes"},
         {~CBOPTS_READONLY, "^C", "Change password", "Change the account database password"},
-        {"/", "Search", "Find an account by title, user name or notes"},
+        {"^W", "Search", "Find an account by title, name, user name or notes"},
+        {"M-W", "Next match", "Go to the next account that matches the last search"},
         {"Space", "Collapse", "Collapse or expand the selected group"},
         {"Left", "To group", "Go to the account's group, or collapse the group"},
         {"Right", "Expand", "Expand the group, or go to its first account"},
@@ -533,12 +534,12 @@ DialogResult AccountsWin::DeleteEntry(const AccountRecord &record)
     return result;
 }
 
-/** Key handler for the save error prompt: `y` retries, `n` quits without saving, ^X cancels */
+/** Key handler for the save error prompt: `y` retries, `n` quits without saving, Esc or ^X cancels */
 static bool RetrySaveKeyHandler(int ch, DialogResult &result)
 {
-    if (YesNoKeyHandler(ch, result))
+    if (ch != KEY_ESC && YesNoKeyHandler(ch, result))
         return true;
-    if (ch == KEY_CTRL('X'))
+    if (ch == KEY_ESC || ch == KEY_CTRL('X'))
     {
         result = DialogResult::CANCEL;
         return true;
@@ -554,7 +555,7 @@ DialogResult AccountsWin::Save()
     {
         app_.GetCommandBar().Show({{"Y", "Retry", "Try saving again"},
                                    {"N", "Quit", "Quit without saving the changes"},
-                                   {"^X", "Cancel", "Go back to the accounts list"}});
+                                   {"Esc", "Cancel", "Go back to the accounts list"}});
         AccountDb &db = app_.GetDb();
         std::string msg("An error occurred writing the database to file\n");
         msg.append(db.DbPathname()).append(". Retry?");
@@ -723,15 +724,21 @@ DialogResult AccountsWin::ProcessInput()
                 }
                 else if (rc > 0)
                 {
-                    app_.GetCommandBar().Show(this);
+                    SetCommandBar();
                 }
             }
             break;
         }
-        case '/':
+        case KEY_CTRL('W'):
         {
             app_.DoSearch();
-            app_.GetCommandBar().Show(this);
+            SetCommandBar();
+            break;
+        }
+        case KEY_ALT('w'):
+        {
+            app_.SearchNext();
+            SetCommandBar();
             break;
         }
         case KEY_CTRL('G'):

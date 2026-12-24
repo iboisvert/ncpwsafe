@@ -21,6 +21,8 @@ struct Action
     std::string m_key;
     std::string m_name;
     std::string m_description;
+    /** `false` for a key that the help (^G) lists but the command bar leaves out, see `HelpOnly()` */
+    bool m_inBar = true;
 
     Action(int mask, std::string key, std::string name, std::string description)
         : m_mask(mask), m_key(key), m_name(name), m_description(description)
@@ -36,6 +38,13 @@ struct Action
     {
     }
 };
+
+/** `action`, listed in the help (^G) but left out of the command bar, e.g. a second key for a command */
+inline Action HelpOnly(Action action)
+{
+    action.m_inBar = false;
+    return action;
+}
 
 class CommandBarWin
 {
@@ -73,7 +82,8 @@ public:
 
     /**
      * Show every action of the command bar with its description over `parent`,
-     * until a key is pressed. Call for ^G.
+     * until Esc, ^G or q is pressed. Call for ^G. `parent` must not be a window that is
+     * replaced when the terminal is resized, as a dialog's own window is.
      */
     void ShowHelp(WINDOW *parent);
 

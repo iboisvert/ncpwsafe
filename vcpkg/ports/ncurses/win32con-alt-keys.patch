@@ -1,0 +1,35 @@
+Return Alt and a character as Esc followed by the character in ncurses'
+Windows console driver, as terminals send it.
+
+The driver passed on the character of a key event and dropped its modifiers,
+so Alt-W came out as a plain w: a program couldn't tell them apart, and typed
+the w. Now a printable ASCII character typed with Alt, and without Ctrl, is
+returned as Esc, then the character (kept as the pending input that the
+Unicode input patch added). AltGr, which many keyboard layouts use to type
+characters, is reported by Windows as Ctrl and Alt, so it is left alone.
+
+--- a/ncurses/win32con/win_driver.c
++++ b/ncurses/win32con/win_driver.c
+@@ -2183,6 +2183,22 @@
+ 		    }
+ 		    CON.surrogate = 0;
+ 		    *buf = (int) wch;
++		    /*
++		     * Alt and a character: return Esc, then the character, as a
++		     * terminal sends them. AltGr, which types characters on many
++		     * keyboards, comes as Ctrl and Alt, and is left alone.
++		     */
++		    if (wch >= 0x20 && wch < 0x7f
++			&& (inp_rec.Event.KeyEvent.dwControlKeyState
++			    & (LEFT_ALT_PRESSED | RIGHT_ALT_PRESSED))
++			&& !(inp_rec.Event.KeyEvent.dwControlKeyState
++			     & (LEFT_CTRL_PRESSED | RIGHT_CTRL_PRESSED))) {
++			CON.pending[0] = (char) wch;
++			CON.npending = 1;
++			CON.ipending = 0;
++			*buf = 0x1b;
++			break;
++		    }
+ 		}
+ 		vk = inp_rec.Event.KeyEvent.wVirtualKeyCode;
+ 		/*

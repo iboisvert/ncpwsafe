@@ -32,6 +32,10 @@ vcpkg_extract_source_archive(
         win32con-unicode-input.patch
         # curs_set() returned ERR, so a cursor that was hidden and restored stayed hidden
         win32con-cursor-set.patch
+        # Alt-W came out as a plain w: Alt keys are now Esc and the key, as terminals send them
+        win32con-alt-keys.patch
+        # Shift-Tab came out as Tab: it is now KEY_BTAB
+        win32con-shift-tab.patch
 )
 
 vcpkg_list(SET OPTIONS)

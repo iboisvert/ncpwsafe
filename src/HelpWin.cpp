@@ -114,7 +114,11 @@ void HelpWin::Show(WINDOW *parent)
                 app_.HandleResize();
                 continue;
             }
-            break;
+            // Other keys are left for scrolling
+            if (c == KEY_ESC || c == KEY_CTRL('G') || c == 'q')
+            {
+                break;
+            }
         }
     }
 

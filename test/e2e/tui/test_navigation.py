@@ -119,7 +119,7 @@ class NavigationTest(e2elib.TuiTestCase):
         self.assertNotIn("^C Change password", bar)
         app.send("C-g")
         screen = app.wait_for(" Keys ")
-        for text in ("^C", "Change the account database password", "/", "Find an account by title",
+        for text in ("^C", "Change the account database password", "^W", "Find an account by title",
                      "Space", "Collapse or expand the selected group"):
             self.assertIn(text, screen)
         self.assertIn("Esc Close", app.screen()[-1])
@@ -139,13 +139,13 @@ class NavigationTest(e2elib.TuiTestCase):
         app.send("Escape")
         app.wait_gone(" Keys ")
         self.assertIn("View Account", app.text())
-        self.assertIn("^X Cancel", app.screen()[-1])
+        self.assertIn("Esc Cancel", app.screen()[-1])
 
     def test_search(self):
         app, _, _ = self.open_db()
-        app.send("/")
+        app.send("C-w")
         bar = app.wait_for("Search:").split("\n")[-1]
-        for action in ("^L Next", "Enter Exit", "Esc Cancel"):
+        for action in ("M-W Next", "Enter Done", "Esc Cancel"):
             self.assertIn(action, bar)
         app.type("book")
         app.wait_highlighted("Bookstore")
@@ -158,7 +158,7 @@ class NavigationTest(e2elib.TuiTestCase):
         app, _, _ = self.open_db()
         for query, expected in (("asmith", "Work mail"), ("team wiki", "Wiki")):
             with self.subTest(query=query):
-                app.send("Home", "/")
+                app.send("Home", "C-w")
                 app.wait_for("Search:")
                 app.type(query)
                 app.wait_highlighted(expected)
@@ -167,20 +167,20 @@ class NavigationTest(e2elib.TuiTestCase):
 
     def test_search_next(self):
         app, _, _ = self.open_db()
-        app.send("/")
+        app.send("C-w")
         app.wait_for("Search:")
         app.type("mail")
         app.wait_highlighted("Personal mail")
-        app.send("C-l")
+        app.send("M-w")
         app.wait_highlighted("Work mail")
-        app.send("C-l")  # Wraps around
+        app.send("M-w")  # Wraps around
         app.wait_highlighted("Personal mail")
 
     def test_search_cancel(self):
         app, _, _ = self.open_db()
         app.send("Down", "Down", "Down")
         app.wait_highlighted("Chequing")
-        app.send("/")
+        app.send("C-w")
         app.wait_for("Search:")
         app.type("book")
         app.wait_highlighted("Bookstore")
@@ -195,7 +195,7 @@ class NavigationTest(e2elib.TuiTestCase):
         app, _, _ = self.open_db()
         app.send("Down", "Down")
         app.wait_highlighted("Banking")
-        app.send("/")
+        app.send("C-w")
         app.wait_for("Search:")
         app.type("book")
         app.wait_highlighted("Bookstore")
@@ -209,7 +209,7 @@ class NavigationTest(e2elib.TuiTestCase):
         app, _, _ = self.open_db()
         app.send("Down", "Down")
         app.wait_highlighted("Banking")
-        app.send("/")
+        app.send("C-w")
         app.wait_for("Search:")
         app.type("book")
         app.wait_highlighted("Bookstore")
@@ -222,7 +222,7 @@ class NavigationTest(e2elib.TuiTestCase):
         app, _, _ = self.open_db()
         app.send("End", "Up")
         app.wait_highlighted("Shopping")
-        app.send("/")
+        app.send("C-w")
         app.wait_for("Search:")
         app.type("router")
         app.wait_highlighted("Router")
@@ -231,7 +231,7 @@ class NavigationTest(e2elib.TuiTestCase):
         app, _, _ = self.open_db()
         app.send("End", "Left", "Left")
         app.wait_for("▸ Shopping")
-        app.send("/")
+        app.send("C-w")
         app.wait_for("Search:")
         app.type("book")
         app.wait_highlighted("Bookstore")
@@ -239,7 +239,7 @@ class NavigationTest(e2elib.TuiTestCase):
 
     def test_search_no_match(self):
         app, _, _ = self.open_db()
-        app.send("/")
+        app.send("C-w")
         app.wait_for("Search:")
         app.type("zzzz")
         app.send("Enter")
@@ -250,7 +250,7 @@ class NavigationTest(e2elib.TuiTestCase):
         # The query used to be compared without lower-casing it, so a query
         # with a capital never matched
         app, _, _ = self.open_db()
-        app.send("/")
+        app.send("C-w")
         app.wait_for("Search:")
         app.type("Book")
         app.wait_highlighted("Bookstore", timeout=2)

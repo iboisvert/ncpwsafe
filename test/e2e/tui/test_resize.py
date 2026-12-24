@@ -62,10 +62,10 @@ class ResizeTest(e2elib.TuiTestCase):
                 self.assertRegex(screen, r"User: +alice")
                 # The dialog stays centred
                 line = next(line for line in app.screen() if "View Account" in line)
-                left = line.index("l", 1)
+                left = line.index("lq")
                 right = len(line.rstrip()) - 1 - line.rstrip()[::-1].index("k", 1)
                 self.assertLessEqual(abs(left - (cols - 1 - right)), 2, line)
-                self.assertIn("^X Cancel", app.screen()[-1])
+                self.assertIn("Esc Cancel", app.screen()[-1])
         # The dialog still takes input, and the list under it is intact
         app.send("C-x")
         app.wait_gone("View Account")
@@ -106,7 +106,7 @@ class ResizeTest(e2elib.TuiTestCase):
 
     def test_resize_with_search_bar(self):
         app, _, _ = self.open_db()
-        app.send("/")
+        app.send("C-w")
         app.wait_for("Search:")
         app.type("book")
         app.wait_highlighted("Bookstore")
@@ -127,6 +127,51 @@ class ResizeTest(e2elib.TuiTestCase):
         app.send("Enter")
         app.wait_for("Enter View")
         self.assertFrame(app)
+
+    def test_resize_keeps_bullets_of_typed_password(self):
+        db, _ = self.make_db()
+        app = self.start(db)
+        app.wait_for("Unlock Database")
+        app.type("abcdef")
+        app.wait_for("Password: " + "•" * 6 + " ")
+        self.resize(app, 80, 24)
+        app.wait_for("Password: " + "•" * 6 + " ")
+
+    def test_resize_keeps_bullets_of_every_password(self):
+        app, _, _ = self.open_db()
+        app.send("C-c")
+        app.wait_for("Change Account Database Password")
+        app.type("abc")
+        app.send("Down")
+        app.type("defgh")
+        app.send("Down")
+        app.type("ijklmno")
+        # With the cursor in each of the fields, from the last one up
+        for cols, rows in ((80, 24), (100, 30), (90, 26)):
+            with self.subTest(size=f"{cols}x{rows}"):
+                self.resize(app, cols, rows)
+                for label, length in (("Current", 3), ("New", 5), ("Confirm", 7)):
+                    app.wait_for(label + " password: +" + "•" * length + " ", regex=True)
+            app.send("Up")
+
+    def test_resize_with_help_over_dialog(self):
+        # The dialog's window is replaced while the help is open over it
+        app, _, _ = self.open_db()
+        app.send("Down", "Down", "Down", "Enter")
+        app.wait_for("View Account")
+        app.send("C-g")
+        app.wait_for(" Keys ")
+        for cols, rows in DIALOG_SIZES:
+            with self.subTest(size=f"{cols}x{rows}"):
+                self.resize(app, cols, rows)
+                self.assertFrame(app)
+                self.assertIn(" Keys ", app.text())
+        app.send("Escape")
+        app.wait_gone(" Keys ")
+        self.assertRegex(app.wait_for("View Account"), r"User: +alice")
+        app.send("Escape")
+        app.wait_gone("View Account")
+        self.assertEqual(app.highlighted(), ["Chequing"])
 
     def test_too_small_then_restored(self):
         app, _, _ = self.open_db()

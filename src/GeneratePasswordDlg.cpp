@@ -12,11 +12,12 @@ GeneratePasswordDlg::GeneratePasswordDlg(PWSafeApp &app) : app_(app)
 {
     // clang-format off
     app_.GetCommandBar().Register(this, {
-        {"^S", "Save and close", "Save the new password and close"},
-        {"^X", "Cancel", "Cancel changing password"}, 
+        {"^S", "Use", "Use the generated password and close"},
+        {"Esc", "Cancel", "Close without using the generated password"},
         {"Enter", "Generate", "Generate a new password"},
         {"<,>", "Length", "Change the password length"},
-        {"Space", "Complexity", "Change the complexity of the generated password. The generated password may contain symbols, characters, and digits"}
+        {"Space", "Complexity", "Change the complexity of the generated password. The generated password may contain symbols, characters, and digits"},
+        HelpOnly({"^X", "Cancel", "Close without using the generated password, as Esc does"}),
     });
     // clang-format on
 }
@@ -173,6 +174,12 @@ DialogResult GeneratePasswordDlg::ProcessInput()
             app_.HandleResize();
             break;
         }
+        case KEY_CTRL('G'): {
+            // Not over win_, which is replaced when the terminal is resized
+            app_.GetCommandBar().ShowHelp(parent_win_);
+            break;
+        }
+        case KEY_ESC:
         case KEY_CTRL('X'): {
             goto done;
         }

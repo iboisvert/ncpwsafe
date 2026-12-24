@@ -1,6 +1,7 @@
 /* Copyright 2020 Ian Boisvert */
 #include <time.h>
 #include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 
 #ifdef HAVE_GLOG
@@ -108,6 +109,7 @@ void PWSafeApp::SignOff()
     signed_off_ = true;
     sign_off_discarded_changes_ = db_.IsDirty();
     db_.Wipe();
+    ZeroString(last_search_);
     // Don't leave the last screen, which may show a password, in the terminal
     clear();
     refresh();
@@ -232,14 +234,13 @@ void PWSafeApp::InitTUI()
     theme_.Init(prefs_.Get<std::string>(Prefs::THEME, ""));
     raw();
     noecho();
-    // IMB 2022-12-13 htop uses F3/S-F3 to find next/prev, like in
-    //   windows. But S-F3 doesn't work with the "screen" terminal,
-    //   which seems to be the default terminal set by tmux,
-    //   one needs to use something else like "screen.vte" so that
-    //   the correct ansi code is generated.
-    //   Instead of requiring a non-default setting we will use
-    //   different keys--IDEA uses ^L for example.
-    // define_key("\033[14;2~", KEY_F(15));  // Shift-F3
+    // Esc backs out of every window. ncurses waits ESCDELAY after an Esc for the rest of an
+    // escape sequence, a second by default, which makes Esc feel slow; the user's ESCDELAY
+    // environment variable still wins. Alt keys come as Esc and a key, see ReadKey()
+    if (std::getenv("ESCDELAY") == nullptr)
+    {
+        set_escdelay(ESC_DELAY_MS);
+    }
 
     save_cursor_ = curs_set(/*visibility*/ 1);
 
@@ -435,11 +436,29 @@ void PWSafeApp::DoSearch()
     update_panels();
     hide_panel(commandbar_panel_);
 
-    SearchBarWin{*this, commandbar_win_, *accountswin_}.Show();
+    SearchBarWin search_bar{*this, commandbar_win_, *accountswin_};
+    if (search_bar.Show() == DialogResult::OK && !search_bar.Query().empty())
+    {
+        last_search_ = search_bar.Query();
+    }
 
     show_panel(commandbar_panel_);
     update_panels();
     doupdate();
+}
+
+void PWSafeApp::SearchNext()
+{
+    if (last_search_.empty())
+    {
+        DoSearch();
+        return;
+    }
+    const AccountRecord *match = FindNextMatch(db_.Records(), accountswin_->GetSelection(), last_search_);
+    if (match != nullptr)
+    {
+        accountswin_->SetSelection(*match);
+    }
 }
 
 ResultCode PWSafeApp::BackupDb()

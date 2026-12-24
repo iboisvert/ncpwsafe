@@ -4,7 +4,9 @@
 
 #include <functional>
 #include <map>
+#include <set>
 #include <string>
+#include <vector>
 #include "libpwsafe.h"
 #include "libncurses.h"
 #include "TextArea.h"
@@ -28,6 +30,33 @@ enum class DialogResult
 typedef int DialogFieldId;
 /** The first id that isn't a `PwsFieldType`, for fields such as password confirmations */
 constexpr DialogFieldId DIALOG_FIELD_ID_FIRST = FT_END + 1;
+/** The buttons every dialog ends with: Save (or another name, see `Dialog::SetOkLabel()`) */
+constexpr DialogFieldId DIALOG_BUTTON_OK = -1;
+/** Cancel, or Close in a read-only dialog */
+constexpr DialogFieldId DIALOG_BUTTON_CANCEL = -2;
+
+/** How the text of a secret field is hidden while it isn't `O_PUBLIC` */
+enum class Mask
+{
+    /** Not a secret */
+    NONE,
+    /** A secret that isn't typed in the dialog: a fixed number of bullets, which don't give away its length */
+    STORED,
+    /** A secret that is typed: a bullet for each character, so typing can be seen */
+    TYPED,
+};
+
+enum class FieldKind
+{
+    TEXT,
+    /**
+     * `[x]` or `[ ]` followed by its text (`m_value`), in the column of the fields, toggled
+     * with Space, see `Dialog::SetChecked()`
+     */
+    CHECK_BOX,
+    /** A button at the bottom of the dialog, added by `Dialog` itself */
+    BUTTON,
+};
 
 struct DialogField
 {
@@ -39,16 +68,20 @@ struct DialogField
     int m_fieldOptsOff;
     /** If not empty, a section heading shown above this field */
     std::string m_section = {};
-    /**
-     * A secret that isn't edited in the form: while the field isn't `O_PUBLIC`,
-     * a fixed number of bullets is shown in it, rather than nothing
-     */
-    bool m_masked = false;
+    Mask m_mask = Mask::NONE;
     /**
      * Rows. A field of more than one row is a `TextArea`: it keeps line breaks,
      * and the text that isn't edited stays as it is
      */
     int m_height = 1;
+    FieldKind m_kind = FieldKind::TEXT;
+
+    /** A check box, unchecked, with `text` after the box. Its width is that of the box and text */
+    static DialogField CheckBox(DialogFieldId id, std::string text)
+    {
+        return {id, /*m_label*/ "", std::move(text), /*m_width*/ 0, /*m_fieldOptsOn*/ 0, /*m_fieldOptsOff*/ O_EDIT,
+            /*m_section*/ "", Mask::NONE, /*m_height*/ 1, FieldKind::CHECK_BOX};
+    }
 };
 
 class Dialog;
@@ -75,6 +108,8 @@ public:
     /** \param[in,out] ch The input character, can be modified by the input handler to affect subsequent processing. */
     typedef std::function<bool(Dialog &, int &ch, DialogResult &)> InputHandler;
     typedef std::function<bool(const Dialog &)> Callback;
+    /** Called when a check box is checked or unchecked */
+    typedef std::function<void(Dialog &, DialogFieldId, bool checked)> CheckHandler;
 
     /**
      * @param validateCallback A function callback to validate form data when the user saves.
@@ -97,6 +132,19 @@ public:
     }
     /** Zeroes the values of the fields, which may hold passwords */
     ~Dialog();
+
+    Dialog(const Dialog &) = delete;
+    Dialog &operator=(const Dialog &) = delete;
+
+    /** The name of the OK button, "Save" by default. Call before `Show()` */
+    Dialog &SetOkLabel(const std::string &label);
+
+    /** Call `handler` when a check box is checked or unchecked, by the user or `SetChecked()` */
+    Dialog &SetCheckHandler(CheckHandler handler)
+    {
+        check_handler_ = std::move(handler);
+        return *this;
+    }
 
     /** Set the field to be active when the Dialog is initialized. */
     Dialog &SetActiveField(DialogFieldId fieldType);
@@ -131,6 +179,20 @@ public:
     void SetField(DialogFieldId ft, const std::string &value);
     /** Gets the value of the field with the given field id */
     const std::string &GetValue(DialogFieldId ft) const;
+    /** Whether the check box `ft` is checked */
+    bool IsChecked(DialogFieldId ft) const;
+    /** Check or uncheck the check box `ft`, calling the check handler if it changes */
+    void SetChecked(DialogFieldId ft, bool checked);
+    /** Show the text of the secret field `ft` (see `DialogField::m_mask`), or hide it again */
+    void ShowText(DialogFieldId ft, bool show);
+    /**
+     * Take the field `ft` and its label out of the dialog, which closes up, or put them back.
+     * A hidden field keeps its value
+     */
+    void HideField(DialogFieldId ft, bool hide);
+    /** Whether the field `ft` is hidden, see `HideField()` */
+    bool IsHidden(DialogFieldId ft) const;
+
     /**
      * Gets the current, possibly unsaved, contents of the field with the given
      * field id. Unlike `GetValue()`, this can be called while the dialog is
@@ -143,6 +205,10 @@ private:
     friend int DefaultInputHandler(Dialog &);
 
     void ConstructFields();
+    /** Free the fields, see `ConstructFields()` */
+    void FreeFields();
+    /** Give each field that isn't hidden its row, the buttons last; the fields aren't in a form */
+    void PlaceFields();
     void InitTUI(const std::string &title);
     /** Calculate the size and position of the dialog window, centered on the parent window */
     void CalcGeometry(int &nlines, int &ncols, int &begin_y, int &begin_x, int &label_width) const;
@@ -150,19 +216,37 @@ private:
     void CreateForm(int label_width);
     /** Lay out the dialog after the terminal has been resized */
     void OnResize();
+    /**
+     * Make the form again, with the field options changed since (see `QueueFieldOpts()`) and
+     * the fields that are hidden left out, in a new window for its size. ncurses doesn't
+     * change the options of the field with the cursor while the form is shown.
+     * @param resize `true` after the terminal has been resized: if the new window can't be
+     * created, the dialog is left as it is
+     */
+    void RebuildForm(bool resize);
+    /** Change the options of a field, at once if the form isn't shown, else in `RebuildForm()` */
+    void QueueFieldOpts(FIELD *field, Field_Options on, Field_Options off);
+    /** The attributes of a field: focused or not, and its kind */
+    attr_t FieldBack(const FIELD *field, bool focus) const;
     void EndTUI();
     /** Input driver */
     DialogResult ProcessInput();
     /** Copy data from form fields to values array */
     void SaveData();
+    /** Save, if the dialog isn't read-only and the fields are valid. @returns `true` to close */
+    bool Save();
+    /** Cancel, after asking if there are changes to discard. @returns `true` to close */
+    bool Cancel();
     /** Validate form field values */
     bool ValidateForm();
     /** If field value changed, ask for confirmation to quit */
     bool DiscardChanges();
-    /** Scramble curses field buffers */
+    /** Clear the curses field buffers, see `ZeroFieldsBuffer()` */
     void RandomizeBuffers();
-    /** Draw the bullets of masked fields that are hidden, see `DialogField::m_masked` */
+    /** Draw the bullets of masked fields that are hidden, see `DialogField::m_mask` */
     void DrawMasks();
+    /** Show the cursor in a text field, hide it on a check box or a button */
+    void ShowCursor();
     /** Draw the text of multi-line fields over them, and the cursor if one has it */
     void DrawTextAreas();
     /** The text area of the field with the cursor, `nullptr` if it isn't multi-line */
@@ -197,13 +281,32 @@ private:
     /** The text of each multi-line field, see `DialogField::m_height` */
     std::map<const FIELD *, TextArea> text_areas_;
     std::string title_;
+    std::string ok_label_ = "Save";
+    /** The buttons, after the fields: OK and Cancel, or Close in a read-only dialog */
+    std::vector<DialogField> buttons_;
+    CheckHandler check_handler_;
+    /** Fields taken out of the dialog, see `HideField()` */
+    std::set<const FIELD *> hidden_;
+    struct FieldOpts
+    {
+        FIELD *field;
+        Field_Options on;
+        Field_Options off;
+    };
+    /** Field options to change in `RebuildForm()` */
+    std::vector<FieldOpts> pending_opts_;
+    /** The form must be made again, see `RebuildForm()` */
+    bool rebuild_pending_ = false;
 
     WINDOW *parent_win_ = nullptr;
     WINDOW *win_ = nullptr;
     PANEL *panel_ = nullptr;
     WINDOW *form_win_ = nullptr;
     FORM *form_ = nullptr;
+    /** Every field, those of `dialog_fields_` then the buttons */
     std::vector<FIELD *> fields_;
+    /** The fields in the form, those that aren't hidden, ending with `nullptr`. The form keeps a pointer to it */
+    std::vector<FIELD *> form_fields_;
     FIELD *active_field_ = nullptr;
     int save_cursor_ = 0;
 };

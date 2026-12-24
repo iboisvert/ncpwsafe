@@ -5,14 +5,17 @@
 #include "Dialog.h"
 #include "MessageBox.h"
 #include "Filesystem.h"
+#include "PasswordFields.h"
 #include "PWSafeApp.h"
 #include "Utils.h"
 
 SafeCombinationPromptDlg::SafeCombinationPromptDlg(PWSafeApp &app) : app_(app)
 {
     app_.GetCommandBar().Register(this, {
-        {"^S", "Save and continue", "Unlock the account database"},
-        {"^X", "Cancel", "Cancel opening the account database"}
+        {"^S", "Unlock", "Unlock the account database"},
+        {"Esc", "Cancel", "Cancel opening the account database"},
+        {"^V", "Show password", "Show or hide the password"},
+        HelpOnly({"^X", "Cancel", "Cancel opening the account database, as Esc does"}),
     });
 }
 
@@ -22,6 +25,7 @@ bool SafeCombinationPromptDlg::InputHandler(Dialog &dialog, int &ch, DialogResul
     {
         ch = KEY_CTRL('S');
     }
+    ToggleShowPassword(dialog, ch);
     return false;
 }
 
@@ -85,11 +89,16 @@ DialogResult SafeCombinationPromptDlg::Show(WINDOW *parent)
     const std::string &db_pathname = app_.GetDb().DbPathname();
     std::vector<DialogField> fields{
         {FT_FILEPATH, "Database:", db_pathname, /*m_width*/ 40, /*m_fieldOptsOn*/ 0, O_STATIC},
-        {FT_PASSWORD, "Password:", "", /*m_width*/ 40, /*m_fieldOptsOn*/ 0, O_STATIC | O_PUBLIC}};
+        {FT_PASSWORD, "Password:", "", /*m_width*/ 40, /*m_fieldOptsOn*/ 0, O_STATIC | O_PUBLIC, /*m_section*/ "", Mask::TYPED},
+        DialogField::CheckBox(SHOW_PASSWORD, "Show password")};
 
     auto fvalidate = std::bind(&SafeCombinationPromptDlg::ValidateForm, this, _1);
     auto finputHandler = std::bind(&SafeCombinationPromptDlg::InputHandler, this, _1, _2, _3);
     Dialog dialog(app_, fields, /*readOnly*/ false, fvalidate, DefaultDiscardChanges, finputHandler);
+    dialog.SetOkLabel("Unlock");
+    dialog.SetCheckHandler([](Dialog &d, DialogFieldId /*id*/, bool checked) {
+        ShowPasswords(d, checked, {FT_PASSWORD}, std::nullopt);
+    });
     dialog.SetActiveField(db_pathname.empty() ? FT_FILEPATH : FT_PASSWORD);
     DialogResult result = dialog.Show(parent, "Unlock Database");
     if (result == DialogResult::OK)

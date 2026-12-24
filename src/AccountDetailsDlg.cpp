@@ -14,12 +14,14 @@ AccountDetailsDlg::AccountDetailsDlg(PWSafeApp &app, const AccountRecord &item)
 {
     app_.GetCommandBar().Register(this, {
         {~CBOPTS_READONLY, "^S", "Save and close"},
-        {CBOPTS_READONLY, "^X", "Exit"},
-        {~CBOPTS_READONLY, "^X", "Cancel"},
+        {CBOPTS_READONLY, "Esc", "Close"},
+        {~CBOPTS_READONLY, "Esc", "Cancel"},
         {"^V", "View password", "Show or hide the account password"},
         {~CBOPTS_READONLY, "^C", "Change password", "Change the account password"},
         {"^U", "Copy user", "Copy the account user name to the clipboard"},
         {"^P", "Copy password", "Copy the account password to the clipboard"},
+        HelpOnly({CBOPTS_READONLY, "^X", "Close", "Close, as Esc does"}),
+        HelpOnly({~CBOPTS_READONLY, "^X", "Cancel", "Cancel, as Esc does"}),
     });
 }
 
@@ -149,10 +151,10 @@ DialogResult AccountDetailsDlg::Show(WINDOW *parent, bool read_only)
         {FT_GROUP, "Group:", account_rec_.GetField(FT_GROUP, EMPTY_STR), /*m_width*/40, /*m_fieldOptsOn*/0, O_STATIC, /*m_section*/"Account"},
         {FT_TITLE, "Title:", account_rec_.GetField(FT_TITLE, EMPTY_STR), /*m_width*/40, /*m_fieldOptsOn*/0, O_STATIC},
         {FT_USER, "User:", account_rec_.GetField(FT_USER, EMPTY_STR), /*m_width*/40, /*m_fieldOptsOn*/0, O_STATIC, /*m_section*/"Credentials"},
-        {FT_PASSWORD, "Password:", account_rec_.GetField(FT_PASSWORD, EMPTY_STR), /*m_width*/56, /*m_fieldOptsOn*/0, O_STATIC | O_PUBLIC | O_EDIT | O_ACTIVE, /*m_section*/"", /*m_masked*/true},
+        {FT_PASSWORD, "Password:", account_rec_.GetField(FT_PASSWORD, EMPTY_STR), /*m_width*/56, /*m_fieldOptsOn*/0, O_STATIC | O_PUBLIC | O_EDIT | O_ACTIVE, /*m_section*/"", Mask::STORED},
         {FT_URL, "URL:", account_rec_.GetField(FT_URL, EMPTY_STR), /*m_width*/40, /*m_fieldOptsOn*/0, O_STATIC},
         {FT_EMAIL, "Email:", account_rec_.GetField(FT_EMAIL, EMPTY_STR), /*m_width*/40, /*m_fieldOptsOn*/0, O_STATIC},
-        {FT_NOTES, "Notes:", account_rec_.GetField(FT_NOTES, EMPTY_STR), /*m_width*/40, /*m_fieldOptsOn*/0, O_STATIC, /*m_section*/"Notes", /*m_masked*/false, /*m_height*/3}
+        {FT_NOTES, "Notes:", account_rec_.GetField(FT_NOTES, EMPTY_STR), /*m_width*/40, /*m_fieldOptsOn*/0, O_STATIC, /*m_section*/"Notes", Mask::NONE, /*m_height*/3}
     };
 
     auto f_validate = std::bind(&AccountDetailsDlg::ValidateForm, this, _1);

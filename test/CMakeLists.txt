@@ -4,7 +4,9 @@ add_executable(unittests
     AccountRecord-tests.cpp
     AutoSignOff-tests.cpp
     Merge-tests.cpp
+    PasswordFields-tests.cpp
     PWSafeApp-tests.cpp
+    SearchBarWin-tests.cpp
     Policy-tests.cpp
     Prefs-tests.cpp
     TextArea-tests.cpp

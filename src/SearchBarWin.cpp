@@ -18,8 +18,8 @@ void SearchBarWin::CreateWindows()
     win_ = dupwin(layout_win_);
 
     const std::vector<Action> actions{
-        {"^L", "Next"},
-        {"Enter", "Exit"},
+        {"M-W", "Next"},
+        {"Enter", "Done"},
         {"Esc", "Cancel"},
     };
     CommandBarWin::DrawActions(app_, win_, actions);
@@ -83,7 +83,7 @@ void SearchBarWin::EndTUI()
     curs_set(save_cursor_);
 }
 
-void SearchBarWin::Show()
+DialogResult SearchBarWin::Show()
 {
     query_.clear();
 
@@ -106,12 +106,14 @@ void SearchBarWin::Show()
 
     InitTUI();
 
+    DialogResult result = DialogResult::CANCEL;
     {
         ScopedResizeHandler resize_handler(app_, [this]() { OnResize(); });
-        ProcessInput();
+        result = ProcessInput();
     }
 
     EndTUI();
+    return result;
 }
 
 /** Search title, name, user, notes fields for query */
@@ -124,6 +126,27 @@ static bool Matches(const AccountRecord &account_rec, const std::string &query)
         || account_rec.FieldContainsCaseInsensitive(FT_USER, query)
         || account_rec.FieldContainsCaseInsensitive(FT_NOTES, query);
     // clang-format on
+}
+
+const AccountRecord *FindNextMatch(const AccountRecords &records, const AccountRecord *from, const std::string &query)
+{
+    auto start = std::find_if(records.begin(), records.end(), [from](const AccountRecord &rec) {
+        return &rec == from;
+    });
+    // Search after `from` to the end, then from the first account up to and including `from`
+    auto it = start == records.end() ? records.begin() : std::next(start);
+    for (; it != records.end(); ++it)
+    {
+        if (Matches(*it, query))
+            return &*it;
+    }
+    const auto stop = start == records.end() ? records.end() : std::next(start);
+    for (it = records.begin(); it != stop; ++it)
+    {
+        if (Matches(*it, query))
+            return &*it;
+    }
+    return nullptr;
 }
 
 static AccountRecords::iterator FindNext(AccountRecords::iterator begin, AccountRecords::iterator end, const std::string &query)
@@ -241,7 +264,8 @@ DialogResult SearchBarWin::ProcessInput()
             ResetSavedMatch();
             goto done;
         }
-        case KEY_CTRL('L'): {
+        case KEY_ALT('w'):
+        case KEY_CTRL('W'): {
             // Next
             if (query_.size() > 0)
             {
