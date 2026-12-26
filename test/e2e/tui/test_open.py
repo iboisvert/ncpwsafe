@@ -38,7 +38,7 @@ class OpenTest(e2elib.TuiTestCase):
         app = self.start(db)
         screen = app.wait_for("Unlock Database")
         self.assertIn(f"Database: {db}", screen)
-        self.assertIn("^S Save and continue", app.screen()[-1])
+        self.assertIn("^S Unlock", app.screen()[-1])
         app.type(e2elib.SMALL_PASSWORD)
         # The password is not echoed
         self.assertNotIn(e2elib.SMALL_PASSWORD, app.text())

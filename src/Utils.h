@@ -26,8 +26,23 @@ std::string PrintableText(const char *text);
 constexpr int KEY_WIDE_CHAR = KEY_MAX + 1;
 
 /**
+ * Returned by `ReadKey()` for `Alt` and a printable ASCII character, e.g. `KEY_ALT('w')` for
+ * `Alt-W`, which is shown as `M-W`. Letters are in lower case: `Alt-Shift-W` is `Alt-W` too.
+ */
+inline constexpr int KEY_ALT(char c)
+{
+    // Past KEY_WIDE_CHAR, and past the requests of the form and menu drivers (up to
+    // MAX_COMMAND), which would take these keys for requests
+    return KEY_MAX + 0x100 + ((c >= 'A' && c <= 'Z') ? c - 'A' + 'a' : c);
+}
+
+/**
  * Read a key from `win` with `wget_wch()`, so a non-ASCII (multibyte) character is read
  * whole rather than byte by byte. Every modal loop reads its keys with this function.
+ *
+ * Terminals send `Alt` and a key as `Esc` followed by the key, so an `Esc` that is followed
+ * at once by a printable ASCII character is returned as `KEY_ALT()` of the character. An
+ * `Esc` on its own is returned as `KEY_ESC`.
  *
  * If an idle timer is set (`SetKeyIdleTimer()`, see AutoSignOff.h), each key except
  * `KEY_RESIZE` restarts it, and when it expires `ReadKey()` throws `AutoSignOff`.
@@ -37,8 +52,8 @@ constexpr int KEY_WIDE_CHAR = KEY_MAX + 1;
  * While waiting, the window's input timeout (`wtimeout()`) is changed; it is blocking again
  * when `ReadKey()` returns.
  * @param[out] wch The character, if `KEY_WIDE_CHAR` is returned
- * @returns A function key or ASCII character as `wgetch()` returns it, `KEY_WIDE_CHAR`
- * for any other character, or `ERR`
+ * @returns A function key or ASCII character as `wgetch()` returns it, `KEY_ALT()` of a
+ * character, `KEY_WIDE_CHAR` for any other character, or `ERR`
  * @throws AutoSignOff when the idle timer expires
  */
 int ReadKey(WINDOW *win, wchar_t &wch);
@@ -51,7 +66,16 @@ inline int ReadKey(WINDOW *win)
 }
 
 /**
- * Overwrite the 0 buffer of curses fields
+ * The text of a curses field, without the spaces that pad it.
+ * Use it instead of `field_buffer()`, which returns a copy that ncurses keeps and later
+ * frees as it is: this zeroes that copy. Callers should `ZeroString()` the result if it
+ * holds a secret
+ */
+std::string FieldText(const FIELD *field);
+
+/**
+ * Clear the text of curses fields, and the copies that ncurses keeps of it.
+ * Call before `free_field()`, which frees them as they are
  * @param fields A null-terminated array of curses `FIELD`s
  */
 void ZeroFieldsBuffer(FIELD **fields);

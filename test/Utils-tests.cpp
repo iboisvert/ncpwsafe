@@ -210,6 +210,78 @@ TEST(UtilTest, TestZeroString)
     EXPECT_EQ(0, std::memcmp(data, "\0\0\0\0\0\0", 6));
 }
 
+/**
+ * Form fields need a curses screen; nothing is shown on it. On Windows ncurses needs a
+ * console for it: without one the tests are skipped
+ */
+class FieldTest : public ::testing::Test
+{
+protected:
+    void SetUp() override
+    {
+        SetUtf8CtypeLocale();
+#ifdef _WIN32
+        screen_ = newterm("unknown", stdout, stdin);
+#else
+        in_ = std::tmpfile();
+        out_ = std::tmpfile();
+        ASSERT_NE(nullptr, in_);
+        ASSERT_NE(nullptr, out_);
+        screen_ = newterm("vt100", out_, in_);
+#endif
+        if (screen_ == nullptr)
+        {
+            GTEST_SKIP() << "no terminal";
+        }
+        field_ = new_field(/*height*/ 1, /*width*/ 10, 0, 0, 0, 0);
+        ASSERT_NE(nullptr, field_);
+        field_opts_off(field_, O_STATIC);
+    }
+
+    void TearDown() override
+    {
+        if (field_ != nullptr) free_field(field_);
+        if (screen_ != nullptr)
+        {
+            endwin();
+            delscreen(screen_);
+        }
+        if (in_ != nullptr) std::fclose(in_);
+        if (out_ != nullptr) std::fclose(out_);
+    }
+
+    std::FILE *in_ = nullptr;
+    std::FILE *out_ = nullptr;
+    SCREEN *screen_ = nullptr;
+    FIELD *field_ = nullptr;
+};
+
+TEST_F(FieldTest, FieldTextKeepsTheField)
+{
+    set_field_buffer(field_, 0, "s3cret");
+    EXPECT_EQ("s3cret", FieldText(field_));
+    // Only ncurses' copy of the text is zeroed, not the field
+    EXPECT_EQ("s3cret", FieldText(field_));
+}
+
+TEST_F(FieldTest, FieldTextLongerThanTheField)
+{
+    set_field_buffer(field_, 0, "a longer s3cret");
+    EXPECT_EQ("a longer s3cret", FieldText(field_));
+}
+
+TEST_F(FieldTest, ZeroFieldsBufferClearsTheField)
+{
+    FIELD *fields[] = {field_, nullptr};
+    for (const char *text : {"s3cret", "a longer s3cret"})
+    {
+        set_field_buffer(field_, 0, text);
+        ZeroFieldsBuffer(fields);
+        // ncurses makes the text again from the field's own buffer
+        EXPECT_EQ("", FieldText(field_));
+    }
+}
+
 TEST(UtilTest, TestUtf8Length)
 {
     EXPECT_EQ(0u, Utf8Length(""));

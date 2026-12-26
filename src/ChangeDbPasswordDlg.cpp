@@ -2,6 +2,7 @@
 #include "ChangeDbPasswordDlg.h"
 #include "Dialog.h"
 #include "MessageBox.h"
+#include "PasswordFields.h"
 #include "Utils.h"
 
 static constexpr DialogFieldId NEW_PASSWORD = DIALOG_FIELD_ID_FIRST;
@@ -12,7 +13,9 @@ ChangeDbPasswordDlg::ChangeDbPasswordDlg(PWSafeApp &app)
 {
     app_.GetCommandBar().Register(this, {
         {"^S", "Save and close", "Save the new password and close"},
-        {"^X", "Cancel", "Cancel changing password"},
+        {"Esc", "Cancel", "Cancel changing password"},
+        {"^V", "Show password", "Show or hide the passwords"},
+        HelpOnly({"^X", "Cancel", "Cancel changing password, as Esc does"}),
     });
 }
 
@@ -28,14 +31,16 @@ bool ChangeDbPasswordDlg::ValidateForm(const Dialog &dialog)
         app_.GetCommandBar().Show(this);
         return false;
     }
-    if (dialog.GetValue(NEW_PASSWORD) != dialog.GetValue(NEW_PASSWORD_CONFIRM))
+    const NewPasswordCheck check = CheckNewPassword(dialog.GetValue(NEW_PASSWORD),
+        dialog.GetValue(NEW_PASSWORD_CONFIRM), !dialog.GetValue(SHOW_PASSWORD).empty());
+    if (check == NewPasswordCheck::MISMATCH)
     {
         const char *msg = "New passwords do not match";
         MessageBox(app_).Show(win, msg);
         app_.GetCommandBar().Show(this);
         return false;
     }
-    if (dialog.GetValue(NEW_PASSWORD).empty())
+    if (check == NewPasswordCheck::EMPTY)
     {
         app_.GetCommandBar().Show(CommandBarWin::YES_NO);
         const char *msg = "Password is empty. Are you sure?";
@@ -53,12 +58,20 @@ DialogResult ChangeDbPasswordDlg::Show(WINDOW *parent)
     using std::placeholders::_1;
 
     std::vector<DialogField> fields{
-        {FT_PASSWORD, "Current password:", "", /*m_width*/ 40, /*m_fieldOptsOn*/ 0, O_STATIC | O_PUBLIC},
-        {NEW_PASSWORD, "New password:", "", /*m_width*/ 40, /*m_fieldOptsOn*/ 0, O_STATIC | O_PUBLIC},
-        {NEW_PASSWORD_CONFIRM, "Confirm password:", "", /*m_width*/ 40, /*m_fieldOptsOn*/ 0, O_STATIC | O_PUBLIC}};
+        {FT_PASSWORD, "Current password:", "", /*m_width*/ 40, /*m_fieldOptsOn*/ 0, O_STATIC | O_PUBLIC, /*m_section*/ "", Mask::TYPED},
+        {NEW_PASSWORD, "New password:", "", /*m_width*/ 40, /*m_fieldOptsOn*/ 0, O_STATIC | O_PUBLIC, /*m_section*/ "", Mask::TYPED},
+        {NEW_PASSWORD_CONFIRM, "Confirm password:", "", /*m_width*/ 40, /*m_fieldOptsOn*/ 0, O_STATIC | O_PUBLIC, /*m_section*/ "", Mask::TYPED},
+        DialogField::CheckBox(SHOW_PASSWORD, "Show passwords")};
 
     auto f_validate = std::bind(&ChangeDbPasswordDlg::ValidateForm, this, _1);
-    Dialog dialog(app_, fields, /*readOnly*/ false, f_validate);
+    auto f_input = [](Dialog &d, int &ch, DialogResult & /*result*/) {
+        ToggleShowPassword(d, ch);
+        return false;
+    };
+    Dialog dialog(app_, fields, /*readOnly*/ false, f_validate, DefaultDiscardChanges, f_input);
+    dialog.SetCheckHandler([](Dialog &d, DialogFieldId /*id*/, bool checked) {
+        ShowPasswords(d, checked, {FT_PASSWORD, NEW_PASSWORD}, NEW_PASSWORD_CONFIRM);
+    });
     app_.GetCommandBar().Show(this);
     DialogResult result = dialog.Show(parent, "Change Account Database Password");
     if (result == DialogResult::OK)

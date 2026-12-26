@@ -3,6 +3,7 @@
 
 #include "PWSafeApp.h"
 #include "Dialog.h"
+#include "Utils.h"
 #include <string>
 #include <vector>
 
@@ -11,7 +12,7 @@ typedef bool (*KeyHandler)(int ch, DialogResult &result);
 /** 
  * Key handler for `MessageBox`. 
  * \param[out] result DialogResult::OK
- * \return `true` if `ch` is newline. 
+ * \return `true` if `ch` is Enter or Esc.
  */
 extern bool DefaultMessageBoxKeyHandler(int ch, DialogResult &result);
 
@@ -53,15 +54,24 @@ private:
 };
 
 
-/** 
- * Key handler for `MessageBox`. 
- * \param[out] result DialogResult::YES if ch == 'y', DialogResult::NO if ch == 'n', 
+/**
+ * Key handler for `MessageBox`.
+ * \param[out] result DialogResult::YES if ch == 'y', DialogResult::NO if ch == 'n' or Esc,
  *                    otherwise unchanged
- * \return `true` if `ch` is 'y' or 'n', otherwise `false`. 
+ * \return `true` if `ch` is 'y', 'n' or Esc, otherwise `false`.
  */
 inline bool YesNoKeyHandler(int ch, DialogResult &result)
 {
-    ch = tolower(ch);
+    if (ch == KEY_ESC)
+    {
+        result = DialogResult::NO;
+        return true;
+    }
+    // tolower() takes only characters: function and Alt keys are past them
+    if (ch >= 0 && ch < 0x80)
+    {
+        ch = tolower(ch);
+    }
     if (ch == 'y')
     {
         result = DialogResult::YES;

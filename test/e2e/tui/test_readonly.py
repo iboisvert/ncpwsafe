@@ -23,6 +23,22 @@ class ReadOnlyTest(e2elib.TuiTestCase):
         for action in ("^A Add", "^D Delete", "^S Save", "^C Change password"):
             self.assertNotIn(action, bar)
 
+    def test_command_bar_after_search(self):
+        app, _, _ = self.open_db("-r")
+        before = app.screen()[-1]
+        app.send("C-w")
+        app.wait_for("Search:")
+        app.type("book")
+        app.wait_highlighted("Bookstore")
+        app.send("Enter")
+        app.wait_gone("Search:")
+        app.wait_for("Enter View")
+        self.assertEqual(app.screen()[-1], before)
+        # The next match, without the search bar
+        app.send("M-w", "Up")
+        app.wait_highlighted("Shopping")
+        self.assertEqual(app.screen()[-1], before)
+
     def test_title_shows_read_only(self):
         app, _, _ = self.open_db("-r")
         self.assertIn("small.dat [read-only]", app.screen()[0])
@@ -60,7 +76,7 @@ class ReadOnlyTest(e2elib.TuiTestCase):
         screen = app.wait_for(r"User: +alice", regex=True)
         self.assertIn("View Account", screen)
         bar = app.screen()[-1]
-        self.assertIn("^X Exit", bar)
+        self.assertIn("Esc Close", bar)
         self.assertNotIn("^S", bar)
         self.assertNotIn("^C", bar)
         app.type("zzz")

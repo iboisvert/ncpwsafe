@@ -1,0 +1,22 @@
+Return Shift-Tab as KEY_BTAB in ncurses' Windows console driver.
+
+The driver passed on the tab character of the key event and dropped the
+Shift, so Shift-Tab came out as a plain Tab: in a form it went to the next
+field rather than the previous one. Now, with the keypad on, it is KEY_BTAB,
+as terminals send it (kcbt). Applied after win32con-alt-keys.patch.
+
+--- a/ncurses/win32con/win_driver.c
++++ b/ncurses/win32con/win_driver.c
+@@ -2199,6 +2199,12 @@
+ 			*buf = 0x1b;
+ 			break;
+ 		    }
++		    /* Shift-Tab: back-tab, as terminals send it, rather than a tab */
++		    if (wch == '\t' && sp->_keypad_on
++			&& (inp_rec.Event.KeyEvent.dwControlKeyState & SHIFT_PRESSED)) {
++			*buf = KEY_BTAB;
++			break;
++		    }
+ 		}
+ 		vk = inp_rec.Event.KeyEvent.wVirtualKeyCode;
+ 		/*

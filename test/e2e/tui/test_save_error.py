@@ -49,16 +49,18 @@ class SaveErrorTest(e2elib.TuiTestCase):
         app.send("C-s")
         app.wait_for(RETRY)
         bar = app.screen()[-1]
-        for action in ("Y Retry", "N Quit", "^X Cancel"):
+        for action in ("Y Retry", "N Quit", "Esc Cancel"):
             self.assertIn(action, bar)
 
     def test_cancel_goes_back_to_list(self):
         app, db, pw = self.open_locked_db()
-        self.save_fails(app)
-        app.send("C-x")
-        app.wait_gone(RETRY)
-        app.wait_for("Enter View")
-        self.assertIsNone(app.exit_code(), "^X must go back to the list")
+        # ^X does the same as Esc
+        for key in ("Escape", "C-x"):
+            self.save_fails(app)
+            app.send(key)
+            app.wait_gone(RETRY)
+            app.wait_for("Enter View")
+            self.assertIsNone(app.exit_code(), f"{key} must go back to the list")
         self.assertIn("small.dat * ", app.screen()[0])
         # The changes are still there, and can be saved once the directory is writable
         self.unlock()

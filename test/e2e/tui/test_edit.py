@@ -51,7 +51,7 @@ class EditTest(e2elib.TuiTestCase):
 
     def select(self, app, title):
         """Move the selection to the account `title` (search for it)."""
-        app.send("/")
+        app.send("C-w")
         app.wait_for("Search:")
         app.type(title)
         app.send("Enter")

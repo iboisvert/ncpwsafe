@@ -257,7 +257,7 @@ def select_heading(app, group):
 
 
 def select_account(app, title):
-    app.send("/")
+    app.send("C-w")
     app.wait_for("Search:")
     app.type(title)
     app.send("Enter")

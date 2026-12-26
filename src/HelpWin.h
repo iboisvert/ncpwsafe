@@ -10,7 +10,7 @@ class PWSafeApp;
 
 /**
  * The ^G help overlay: every key of the current context with its description,
- * including the ones that don't fit in the command bar. Any key closes it.
+ * including the ones that don't fit in the command bar. Esc, ^G or q closes it.
  */
 class HelpWin
 {
@@ -20,7 +20,7 @@ public:
     {
     }
 
-    /** Show the help over `parent` until a key is pressed */
+    /** Show the help over `parent` until Esc, ^G or q is pressed */
     void Show(WINDOW *parent);
 
 private:

@@ -9,6 +9,14 @@
 
 class AccountsWin;
 
+/**
+ * The first account after `from` in `records` whose title, name, user name or notes contain
+ * `query`, ignoring case, wrapping around to the first account. With `from` `nullptr` (no
+ * account is selected), the search starts at the first account.
+ * @returns The account, which is `from` if no other account matches, or `nullptr` if none does
+ */
+const AccountRecord *FindNextMatch(const AccountRecords &records, const AccountRecord *from, const std::string &query);
+
 class SearchBarWin
 {
 public:
@@ -33,7 +41,17 @@ public:
     SearchBarWin(const SearchBarWin &) = delete;
     SearchBarWin &operator=(const SearchBarWin &) = delete;
 
-    void Show();
+    /**
+     * Show the search bar until Enter (`DialogResult::OK`, the selection is kept) or Esc
+     * (`DialogResult::CANCEL`, the selection goes back to where it was)
+     */
+    DialogResult Show();
+
+    /** The text searched for */
+    const std::string &Query() const
+    {
+        return query_;
+    }
 
 private:
     void UpdateQueryString();

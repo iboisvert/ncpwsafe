@@ -71,7 +71,7 @@ class AutoSignOffTest(e2elib.TuiTestCase):
     def test_signs_off_in_search_bar(self):
         self.set_auto_sign_off("2s")
         app, _, _ = self.open_db()
-        app.send("/")
+        app.send("C-w")
         app.wait_for("Search:")
         self.assertSignedOff(app)
 

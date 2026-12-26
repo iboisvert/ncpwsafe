@@ -88,7 +88,7 @@ class ClipboardTest(e2elib.TuiTestCase):
         # The dialog copies the stored value of a field that wasn't edited,
         # not what a form field shows of it (here without the trailing space)
         app, _, _ = self.open_db(spec="roundtrip")
-        app.send("/")
+        app.send("C-w")
         app.wait_for("Search:")
         app.type("TrailSpace")
         app.send("Enter")

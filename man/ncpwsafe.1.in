@@ -296,12 +296,30 @@ when they do not all fit;
 lists every key with a description.
 Keys written
 .Ic ^X
-are typed holding Ctrl.
+are typed holding Ctrl, and keys written
+.Ic M-W
+holding Alt (or pressing Esc, then the key).
+Commands are Ctrl keys.
+.Ic Esc
+backs out of the top window: it cancels a dialog or the search, answers no to
+a question, and closes a message or the list of keys; in the accounts list it
+does nothing.
+Every dialog with fields ends with buttons:
+.Cm Save
+(or
+.Cm Unlock )
+and
+.Cm Cancel ,
+or
+.Cm Close
+in a read-only database.
 The windows lay themselves out again when the terminal is resized.
 .Ss Unlock Database
 Shown when no password was given, or the password given is incorrect.
 It asks for the database file, filled in with the last one opened, and its
-password, which is not shown as it is typed.
+password, which is shown as bullets as it is typed, or as text when
+.Cm Show password
+is checked.
 .Ss Accounts list
 The accounts, sorted by group and title.
 Each group has a heading with the number of accounts in it, and its accounts
@@ -329,22 +347,29 @@ The password is shown as eight bullets, whatever its length, until
 Notes can have several lines.
 In a read-only database the fields cannot be changed.
 .Ss Change Account Password
-Asks for the new password of an account twice.
+Asks for the new password of an account twice, shown as bullets.
+When
+.Cm Show password
+is checked, the password is shown and asked for once: the Confirm field is
+taken out, and is empty again when the box is unchecked.
+The box starts unchecked every time.
 .Ic ^P
-opens Generate Password.
+opens Generate Password; the generated password fills the field and is shown.
 An empty password must be confirmed.
 .Ss Generate Password
 Shows a generated password, which can be generated again, made longer or
 shorter, or made of other characters (the policies of
 .Fl -password-policy ) .
 .Ss Change Account Database Password
-Asks for the current database password and for the new one twice.
+Asks for the current database password and for the new one twice, with a
+.Cm Show passwords
+box as in Change Account Password.
 The database file is encrypted with the new password at once, after a copy
 is saved (see
 .Cm backup-before-save ) .
 .Ss Search
 Opened with
-.Ic / ,
+.Ic ^W ,
 in place of the command bar.
 As you type, the selection moves to the next account whose title, name, user
 name or notes contain the text, ignoring case, expanding its group if it is
@@ -354,7 +379,9 @@ Errors and information are shown in a box over the window.
 A question is answered with
 .Ic y
 or
-.Ic n .
+.Ic n ;
+.Ic Esc
+answers no.
 .Sh KEYS
 .Ss Accounts list
 .Bl -tag -width "PgUp, PgDn" -compact
@@ -373,8 +400,11 @@ first account.
 Collapse or expand the selected group.
 .It Ic Enter
 View the selected account, or collapse or expand the selected group.
-.It Ic /
+.It Ic ^W
 Search for an account.
+.It Ic M-W
+Go to the next account that matches the last search, or search if there was
+none.
 .It Ic ^A
 Add an account.
 .It Ic ^D
@@ -393,6 +423,8 @@ If the database can't be written,
 tries again,
 .Ic n
 exits without saving and
+.Ic Esc
+or
 .Ic ^X
 goes back to the list.
 .It Ic ^X
@@ -401,6 +433,8 @@ Exit without saving; asks for confirmation when there are unsaved changes.
 List every key.
 .El
 .Pp
+.Ic Esc
+does nothing in the accounts list.
 In a read-only database,
 .Ic ^A ,
 .Ic ^D ,
@@ -415,7 +449,7 @@ In every dialog with fields (Unlock Database, View Account, Change Account
 Password, Change Account Database Password):
 .Bl -tag -width "Shift-Tab, Up" -compact
 .It Ic Tab , Down , Enter
-Go to the next field.
+Go to the next field, and from the last one to the buttons.
 In Unlock Database,
 .Ic Enter
 in the password field unlocks the database.
@@ -423,11 +457,20 @@ in the password field unlocks the database.
 Go to the previous field.
 .It Ic Left , Right , Home , End
 Move in the field.
+On the buttons,
+.Ic Left
+and
+.Ic Right
+go from one button to the other.
 .It Ic Backspace , Delete
 Delete the character before or under the cursor.
+.It Ic Enter , Space
+On a button, press it.
+.It Ic Space
+On a check box, check or uncheck it.
 .It Ic ^S
-Save and close, or in Unlock Database, unlock.
-.It Ic ^X
+Save and close, or in Unlock Database, unlock, as the first button does.
+.It Ic Esc , ^X
 Cancel.
 In View Account, asks for confirmation when a field has changed, and in a
 read-only database, closes.
@@ -458,6 +501,12 @@ Copy the user name to the clipboard.
 .It Ic ^P
 Copy the password to the clipboard.
 .El
+.Ss Unlock Database, Change Account Password, Change Account Database Password
+.Bl -tag -width Ds -compact
+.It Ic ^V
+Check or uncheck
+.Cm Show password .
+.El
 .Ss Change Account Password
 .Bl -tag -width Ds -compact
 .It Ic ^P
@@ -478,12 +527,14 @@ work too.
 Use the next policy.
 .It Ic ^S
 Use the password.
-.It Ic ^X
+.It Ic Esc , ^X
 Cancel.
+.It Ic ^G
+List every key.
 .El
 .Ss Search
 .Bl -tag -width "Esc, ^X" -compact
-.It Ic ^L
+.It Ic M-W , ^W
 Go to the next match.
 .It Ic Enter
 Close the search, keeping the selection.
@@ -491,13 +542,15 @@ Close the search, keeping the selection.
 Close the search and go back to where it started.
 .El
 .Ss Help, messages and confirmations
-.Bl -tag -width "Any key" -compact
-.It Any key
+.Bl -tag -width "Esc, ^G, q" -compact
+.It Ic Esc , ^G , q
 Close the list of keys.
-.It Ic Enter
+.It Ic Enter , Esc
 Close a message.
 .It Ic y , n
 Answer a question.
+.It Ic Esc
+Answer no.
 .El
 .Sh PREFERENCES
 The preferences file is an INI file of
@@ -595,6 +648,13 @@ The terminal type, as for every ncurses program.
 How long ncurses waits after
 .Ic Esc
 for the rest of a key's escape sequence, in milliseconds.
+ncpwsafe sets it to 50 when it is not set, so that
+.Ic Esc
+acts at once.
+An
+.Ic Esc
+followed by a key within that time is taken for Alt and the key: on a slow
+connection, a longer delay may be needed for the Alt keys to work.
 .It Ev NO_COLOR
 When set to a non-empty value, draw without colour, as
 .Cm theme Ns = Ns Cm mono .

@@ -284,6 +284,9 @@ Keep the existing options working, and add:
   - Below it, the generated password in bold, centered. `Enter` regenerates it.
   - `<`/`>` still change the length or word count for this one generation only; they do not save.
   - `^T` links the selected template to the current account.
+  - Built on `Dialog`, so it gets the buttons every dialog has: `Use` (the OK button, see
+    `Dialog::SetOkLabel()`) and `Cancel`, with `Enter` on the last field moving to `Use`. Today
+    `Enter` generates again; give that a control key in the rebuild.
 - **No template editor or manager.** Templates are written by hand in the configuration file (§1.4).
   The Generate Password dialog shows errors from the files, and `--list-templates` checks them.
 - **Account details dialog**: add a read-only "Template:" row showing the linked template,
@@ -363,43 +366,48 @@ The UI as it is today, as background for the work in §2.4.
   `^G More`. Commands that don't apply to a read-only database are hidden (`CBOPTS_READONLY`).
 - **Help.** `^G` in the accounts list or a dialog opens `HelpWin`, which lists every key of the
   context with its description, built from the `Action` list the window registers with the command
-  bar. Search (`/`), Space, Left and Right are registered too. The navigation keys (arrows,
-  Home/End, PgUp/PgDn) and the field-movement keys in dialogs (`Tab`, `Shift-Tab`, `Enter`) aren't.
-  The overlay doesn't scroll: rows that don't fit are cut off without a sign. Any key closes it.
+  bar. Search (`^W`, `M-W`), Space, Left and Right are registered too, and keys that the bar leaves
+  out (`HelpOnly()`, e.g. `^X` beside `Esc`). The navigation keys (arrows, Home/End, PgUp/PgDn)
+  and the field-movement keys in dialogs (`Tab`, `Shift-Tab`, `Enter`) aren't. The overlay doesn't
+  scroll: rows that don't fit are cut off without a sign. `Esc`, `^G` or `q` closes it, and other
+  keys do nothing.
 - **Dialogs.** Built on `Dialog`: a title chip, dimmed labels, fields that can start a section (View
   Account has Account, Credentials and Notes), and the focused field highlighted (white on blue,
-  or reverse video). A hidden password shows as 8 bullets whatever its length, and `^V` shows it in
-  the secret style. The notes field is 3 rows and edits multi-line text (`TextArea`); text that isn't
+  or reverse video). Every dialog ends with buttons, `< Save >  < Cancel >` (`< Unlock >` in the
+  unlock prompt, `< Close >` alone when read-only), at the right under the fields and after them
+  in the `Tab` order; `Enter` on the last field goes on to them, and `Enter` or Space presses one.
+  Check boxes (`[x] Show password`) toggle with Space. A stored password shows as 8 bullets whatever
+  its length, and `^V` shows it in the secret style. The notes field is 3 rows and edits multi-line text (`TextArea`); text that isn't
   edited, line breaks included, is kept as it was stored. `GeneratePasswordDlg` is still drawn by
   hand rather than with `Dialog`; it is rebuilt in P5.
 - **Clipboard.** Copying with `^U` or `^P` is confirmed in the bottom border ("✓ Copied the password
   of Chequing", never the copied text) until the next key. Nothing clears the clipboard afterwards.
-- **Search.** `/` opens the search bar. Each key moves to the next account whose title, name, user
+- **Search.** `^W` opens the search bar. Each key moves to the next account whose title, name, user
   name or notes contain the query (case-insensitive, wrapping around), expanding its group if it is
-  collapsed. `^L` goes to the next match, Enter keeps the selection, and Esc goes back to where the
-  search started. Group and URL aren't searched, there is no previous match, and matches aren't
-  highlighted.
+  collapsed. `Alt-W` (or `^W` again) goes to the next match, Enter keeps the selection, and Esc
+  goes back to where the search started. In the accounts list, `Alt-W` repeats the last search
+  kept with Enter, or opens the search bar if there was none. Group and URL aren't searched,
+  there is no previous match, and matches aren't highlighted.
 - **Message boxes.** `MessageBox` wraps its text to the terminal and stays centered, but uses no theme
   roles: errors, warnings and confirmations all look the same. `y`/`n` are handled by a key handler
-  passed in by each caller (`YesNoKeyHandler`, `YesNoCancelKeyHandler` in `AccountsWin.cpp`).
-- **Keys.** Almost every command is a control key, and the keys for closing differ from window to
-  window (U-16):
-  - Dialogs save with `^S` and close with `^X`; `Esc` does nothing in them, nor in the accounts
-    list, the password generator or message boxes.
-  - `Esc` cancels the search (as does `^X`), and the help overlay says `Esc Close`, but any key
-    closes it.
-  - Message boxes close with `Enter` or answer with `y`/`n`; the save error box cancels with `^X`.
-  - No dialog has buttons, so the keys are the only way to save or cancel, and `Enter` moves to the
-    next field (except on the unlock prompt, where it unlocks).
-  - `ESCDELAY` isn't set, so ncurses waits its default of a second after `Esc` to tell it from the
-    start of an escape sequence: an `Esc` key would feel slow as things stand.
-  - Some keys clash with what users expect from elsewhere: `^C` changes a password rather than
-    copying or interrupting, and `^P` copies the password in the list but generates one in the
-    Change Password dialog.
-- **Password dialogs.** Change Password (account) and Change Account Database Password ask for the
-  new password twice, in fields that show nothing as you type, and the unlock prompt shows nothing
-  either. Only the account dialog can show a password (`^V`). There is no way to see what you
-  typed, so the second entry is the only check against a typo (U-17).
+  passed in by each caller (`YesNoKeyHandler`, `RetrySaveKeyHandler` in `AccountsWin.cpp`). `Esc`
+  answers no, or closes a message; there are no buttons yet, so `Enter` only closes a message.
+- **Keys.** Commands are control keys, with no plain letter or function keys for them. `Esc` backs
+  out of the top window everywhere except the accounts list, where it does nothing; `^X` still
+  works beside it, listed in the help but not the command bar. `ESCDELAY` is 50 ms unless the user
+  sets it. Terminals send `Alt-W` as `Esc` and `w`, which `ReadKey()` returns as `KEY_ALT('w')`;
+  ncurses' Windows console driver dropped the `Alt`, so the overlay port's
+  `win32con-alt-keys.patch` sends `Esc` and the key there too (and `win32con-shift-tab.patch`
+  makes `Shift-Tab` go back a field there: it came out as `Tab`). Still to do: `^C` changes a
+  password rather than copying or interrupting, and `^P` copies the password in the list but
+  generates one in the Change Password dialog.
+- **Password dialogs.** The unlock prompt, Change Password and Change Account Database Password
+  show bullets as a password is typed, one a character, and have a "Show password" check box
+  (Space, or `^V` anywhere in the dialog) that shows the text in the secret style. While it is
+  checked the Confirm field is taken out of the dialog and the password is asked for once;
+  unchecking it brings the field back empty. It starts unchecked every time and isn't saved.
+  `^P` in Change Password fills in the generated password and checks the box. The terminal prompts
+  of `--change-password` and `--test-db` still ask twice without showing anything.
 - **Resizing.** Every window and dialog lays out again on `KEY_RESIZE`. Below
   `PWSafeApp::MIN_TERM_LINES`×`MIN_TERM_COLS` (6×20) the windows are left as ncurses truncated them.
 - **Text.** Non-ASCII account text is shown and edited correctly, and `FitText()` and
@@ -472,8 +480,9 @@ linked to a template that has `max_age_days` set (§1.3).
 
 **U-6. Help.**
 - Scroll the help overlay when its rows don't fit, or at least show that some are cut off.
-- List the navigation and field-movement keys too, by registering them as actions that the command
-  bar leaves out (a flag on `Action`), so the help and the man page can list every key.
+- List the navigation and field-movement keys too, by registering them with `HelpOnly()`, which the
+  command bar leaves out, so the help and the man page can list every key. The other keys now
+  scroll nothing: they are left for this.
 
 **U-7. Better search.**
 - Filter as you type: show only matching accounts (and their headings) instead of moving to the next
@@ -481,11 +490,12 @@ linked to a template that has `max_age_days` set (§1.3).
 - Highlight the matched text with a new `search_match` role, and show the match count in the title
   bar status ("2 of 5").
 - Search the group and URL too. Fuzzy matching is optional.
-- A previous-match key: `Alt-Q`, as in nano, to go with `Alt-W` for the next match (U-16).
+- A previous-match key: `Alt-Q`, as in nano, to go with `Alt-W` for the next match.
+- Fill the search bar with the last search, as nano offers it, so `^W` then `Enter` repeats it.
 
 **U-8. Keyboard navigation polish.**
 - No type-to-jump, Vim keys (`j`/`k`, `g`/`G`) or plain letter keys for commands in the accounts
-  list (U-16). Navigation stays with the arrows, Home/End, PgUp/PgDn, Left/Right and `^W`.
+  list (the key conventions in `AGENTS.md`). Navigation stays with the arrows, Home/End, PgUp/PgDn, Left/Right and `^W`.
 - Optional: copy the URL with a key, alongside `^U` and `^P`.
 
 **U-9. Password reveal and clipboard.** Hide a shown password again after a while or when the focus
@@ -499,8 +509,11 @@ actions, drawn in `MUTED`.
 
 **U-11. Confirmations and messages.** Give `MessageBox` a kind (error, warning, confirmation,
 information) drawn with the `ERROR`/`WARNING`/`SUCCESS` roles: a coloured border or a prefix. Move the
-`y`/`n`/Esc handling from the callers' key handlers into `MessageBox`, with a default button shown in
-`FIELD_FOCUS`. Show errors from the libpwsafe `ResultCode` as readable text.
+`y`/`n`/Esc handling from the callers' key handlers into `MessageBox`, and give it buttons as
+`Dialog` has (`< Yes >  < No >`, `< OK >`), with the default button shown in `FIELD_FOCUS`, `Enter`
+pressing it, `Tab`, Left and Right moving between them, and `Esc` cancelling as it does now. Choose
+the default of each question with care: `Enter` must not delete an account or discard changes by
+accident. Show errors from the libpwsafe `ResultCode` as readable text.
 
 **U-12. Mouse support (optional).** `mousemask()` for clicking list rows and headings, scroll-wheel
 scrolling, and clicking command bar entries. Off by default; enabled with the `mouse = true` pref.
@@ -521,66 +534,6 @@ when the account has no URL or the browser can't be started. As with `NCPWSAFE_X
 environment variable replace the opener, so that the TUI tests can check the URL it gets. The
 command bar, the help, the man page and the TUI tests need the new key.
 
-**U-16. Consistent keys.** The same key should do the same thing in every window. TUI programs
-share no standard for keys (Emacs, Vim, nano and tmux all differ), so the rule is:
-- **Actions keep their control keys:** add (`^A`), delete (`^D`), copy (`^U`, `^P`), save (`^S`),
-  change password (`^C`) and so on. No plain letter keys and no function keys for actions.
-- **Moving around and backing out use the keys most programs share:** `Esc` to close, `Enter` for the
-  default, `Tab` between fields. Search uses nano's keys: `^W` to search and `Alt-W` for the next
-  match.
-
-In detail:
-- **`Esc` always backs out** of the top window: it cancels a dialog (asking first when there are
-  changes, like `^X` today), answers "no" or cancels a message box, closes the help and the password
-  generator, and cancels the search. In the accounts list it does nothing, so that pressing it once
-  too often doesn't quit. Set a short `ESCDELAY` (`set_escdelay()`, about 50 ms, unless the user set
-  the `ESCDELAY` environment variable) so `Esc` acts at once; check that the arrow and function keys
-  still work over SSH and in tmux with it.
-- **Buttons in dialogs.** Draw `Save` and `Cancel` (or `Close` for a read-only dialog) at the bottom
-  of every `Dialog`, after the last field in the `Tab` order and drawn with `FIELD_FOCUS` when
-  focused. `Enter` on a button presses it; `Enter` on the last field moves to the default button
-  (`Save`), so filling a dialog in is a series of `Enter`s. `^S` and `^X` keep working. The password
-  generator, rebuilt on `Dialog` in P5, gets the same buttons.
-- **Message boxes** get buttons too, with `Enter` pressing the default and `Esc` cancelling (U-11
-  covers the drawing; the keys are this item).
-- **Search** uses nano's keys: `^W` opens the search bar, and `Alt-W` goes to the next match, both
-  in the accounts list and in the search bar. `/` and `^L`, today's keys, are removed. The
-  previous-match key is U-7.
-- **`Alt` keys and `Esc`.** Terminals send `Alt-W` as `Esc` followed by `w`, so `ReadKey()` has to
-  tell them apart: after an `Esc`, wait up to `ESCDELAY` for another key, and return `Alt` plus that
-  key if one comes, or a plain `Esc` if not. This is why `ESCDELAY` can't be too short over a slow
-  SSH link. Terminals set to send 8-bit meta characters (`w` with the high bit set) aren't handled;
-  check how ncurses' Windows console driver reports `Alt`, and whether tmux passes it through
-  unchanged. The search bar must not insert the `w` of `Alt-W` into the query. `CommandBarWin` and
-  the help show the key as `M-W`, as nano does.
-- **The help overlay** closes with `Esc`, `^G` or `q`, and the other keys scroll it (U-6), so it no
-  longer closes on any key.
-- Write the conventions in `AGENTS.md` (actions are control keys, `Esc` backs out, `Enter` takes
-  the default, `Tab` moves between fields and buttons, `^W`/`Alt-W` search) so new windows follow
-  them, and list every key in the help and the man page (U-6). The TUI tests that send `^S` and `^X`
-  keep passing; those that send `/` and `^L` change to `^W` and `Alt-W`. Add tests for `Esc`, the
-  buttons, `Enter` on the last field, and `Esc` not being taken for `Alt` when no key follows it.
-
-**U-17. Show the password in password dialogs.** Give the dialogs that take a password (the unlock
-prompt, Change Password, Change Account Database Password) a "Show password" check box, toggled
-with `Space` when focused (and `^V`, the key the account dialog already uses).
-- While it is checked, the password fields show their text in the `SECRET` style, and the Confirm
-  field is removed (or, if `Dialog` can't drop a row easily, disabled and drawn in `MUTED`): you can
-  see the password, so typing it twice adds nothing, and validation doesn't compare the two.
-- While it is unchecked, the fields show bullets as you type (rather than nothing, as today), and
-  the Confirm field is required as now. Unchecking it clears the Confirm field, so the password has
-  to be typed again to be checked.
-- It starts unchecked every time, so a password isn't shown to someone looking over your shoulder
-  unless you ask. Don't save the choice in the prefs.
-- A generated password (`^P` in Change Password) fills the field and checks the box, so you see what
-  was generated.
-- Out of scope: the terminal prompts of `--change-password` and `--test-db`, which can't show the
-  password as you type and keep asking twice.
-- Needs: a check box field in `Dialog` (a one-row field drawn as `[x]`/`[ ]`), showing and hiding a
-  field's text at run time (the account dialog's `^V` already switches between bullets and text),
-  and removing or disabling a field at run time. Tests: unit tests for the validation with and
-  without the box, and TUI tests for each dialog.
-
 ### 2.5 Accessibility and compatibility
 
 - Never use colour as the only signal: every role in §2.3 keeps a bold, underline, reverse or symbol
@@ -596,14 +549,11 @@ with `Space` when focused (and `^V`, the key the account dialog already uses).
 |---|---|
 | `src/Theme.{h,cpp}` | `[theme]` overrides and `light` (U-1). |
 | `src/AccountList.{h,cpp}` | Nested groups (U-2), filtering (U-7). |
-| `src/HelpWin.{h,cpp}` | Scrolling (U-6); closes only on `Esc`, `^G` or `q` (U-16). |
-| `AccountsWin` | The detail pane layout (U-3); `^W` and `Alt-W` (U-16). |
+| `src/HelpWin.{h,cpp}` | Scrolling (U-6). |
+| `AccountsWin` | The detail pane layout (U-3). |
 | `CommandBarWin` | Disabled actions (U-10), actions hidden from the bar but shown in the help (U-6). |
-| `Dialog` | `Esc`, buttons (U-16), check boxes, fields shown, hidden or removed at run time (U-17). |
-| `MessageBox` | Kinds and roles, built-in `y`/`n`/Esc, default button (U-11, U-16). |
-| `ChangePasswordDlg`, `ChangeDbPasswordDlg`, `SafeCombinationPromptDlg` | "Show password" check box (U-17). |
-| `SearchBarWin` | Filtering, match count, previous match (U-7); `Alt-W` (U-16). |
-| `ReadKey()` (`Utils`) | `Alt` keys sent as `Esc` and a key (U-16). |
+| `MessageBox` | Kinds and roles, built-in `y`/`n`/Esc, buttons and a default button (U-11). |
+| `SearchBarWin` | Filtering, match count, previous match (U-7). |
 | `DetailPaneWin` (new) | Read-only detail view (U-3). |
 | `Prefs` | `[theme]` overrides, `mouse`. |
 
@@ -621,10 +571,8 @@ with `Space` when focused (and `^V`, the key the account dialog already uses).
 | # | Milestone | Depends on |
 |---|---|---|
 | U-1 | `[theme]` overrides, the `light` theme if still needed, `--no-color` (§2.3). | — |
-| U-11 | Message boxes. | — |
+| U-11 | Message boxes, with buttons. | — |
 | U-6 | Help scrolling, and the navigation and field keys in the help. | — |
-| U-16 | Consistent keys: `Esc` everywhere, buttons in dialogs, nano's search keys (`^W`, `Alt-W`). Actions keep their control keys. | U-11 for message box buttons, U-6 for help scrolling |
-| U-17 | "Show password" in the password dialogs, with no Confirm field while shown. | — |
 | U-7 / U-8 | Search and navigation polish. | — |
 | U-2 / U-4 | Nested groups, URL hosts, marks for stale passwords. | U-4's marks: P4, D2 |
 | U-9 / U-10 | Re-hiding a shown password, the clipboard timeout, dimmed read-only commands. | — |
@@ -1313,8 +1261,7 @@ Settled questions are removed; their answers are written into the sections above
 1. **D1 → D4** (new format, library, import): the data store everything else builds on.
 2. **C1**, **P2 → P4** (configuration files, templates and CLI): the CLI half of templates without UI
    work.
-3. **U-11** (message boxes) and the rest of **U-6** (help scrolling, navigation keys), then **U-16**
-   (consistent keys) and **U-17** (show password), which touch the same windows.
+3. **U-11** (message boxes) and the rest of **U-6** (help scrolling, navigation keys).
 4. **P5, P6**: the template picker and account links, built on the theme.
 5. **U-7/U-8** (search and navigation), then the remaining U items, S2, S3, S4 and D5.
 6. **X1** (export selected accounts), **R5** and **R7** can be done at any point: they don't depend

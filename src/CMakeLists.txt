@@ -20,6 +20,7 @@ list(APPEND SRC
     Merge.cpp
     MergeDbCommand.cpp
     MessageBox.cpp
+    PasswordFields.cpp
     PasswordPrompt.cpp
     Policy.cpp
     Prefs.cpp

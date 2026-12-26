@@ -85,10 +85,23 @@ class UnicodeTest(e2elib.TuiTestCase):
         expected.append(("Банк", "Сберегательный счёт", "алиса2", "пароль-1", "Заметка"))
         self.assertDbContains(db, pw, expected)
 
+    def test_type_text_longer_than_the_field(self):
+        # The text was cut to as many bytes as the field has columns
+        app, db, pw = self.open_db()
+        app.send("C-a")
+        app.wait_for("View Account")
+        app.send("Down")
+        app.type("é" * 45)
+        app.send("C-s")
+        app.wait_gone("View Account")
+        app.send("C-s")
+        self.assertEqual(app.wait_exit(), 0)
+        self.assertDbContains(db, pw, e2elib.read_spec() + [("", "é" * 45, "", "", "")])
+
     def test_search_and_delete_prompt(self):
         # Search is case insensitive for non-ASCII text too
         app, _, _ = self.open_db(spec="unicode")
-        app.send("/")
+        app.send("C-w")
         app.wait_for("Search:")
         app.type("СЧЁТ")
         app.wait_highlighted("Сберегательный счёт")
@@ -127,7 +140,7 @@ class UnicodeTest(e2elib.TuiTestCase):
         app.wait_gone("View Account")
         app.send("End")
         app.wait_highlighted("Bookstore")
-        app.send("/")
+        app.send("C-w")
         app.wait_for("Search:")
         app.type("É日")
         app.wait_highlighted("Router")

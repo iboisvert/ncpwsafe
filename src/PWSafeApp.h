@@ -57,8 +57,14 @@ public:
     /** Backup the current account database */
     ResultCode BackupDb();
 
-    /** Search function */
+    /** Open the search bar in place of the command bar (^W) */
     void DoSearch();
+
+    /**
+     * Go to the next account that matches the last search kept with Enter (Alt-W), or open
+     * the search bar if there was none
+     */
+    void SearchNext();
 
     const ProgArgs &GetArgs() const
     {
@@ -160,6 +166,9 @@ public:
      */
     void HandleResize();
 
+    /** Milliseconds ncurses waits after an Esc for the rest of an escape sequence */
+    static constexpr int ESC_DELAY_MS = 50;
+
 private:
     /** Minimum terminal size for which windows will be laid out */
     static constexpr int MIN_TERM_LINES = 6;
@@ -196,6 +205,7 @@ private:
     std::string status_;               // Right side of the title bar
     std::string message_;              // In the bottom border, see SetMessage()
     Role message_role_ = Role::SUCCESS;
+    std::string last_search_;          // The last search kept with Enter, for SearchNext()
 
     /** Draw the bottom border, with the message. The window isn't refreshed */
     void DrawFooter();

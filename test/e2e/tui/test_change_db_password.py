@@ -11,7 +11,7 @@ e2elib.require_tmux()
 TITLE = "Change Account Database Password"
 NEW_PASSWORD = "a brand new passphrase"
 # The command bar while the dialog is open
-DIALOG_KEYS = ("^S Save and close", "^X Cancel")
+DIALOG_KEYS = ("^S Save and close", "Esc Cancel")
 UNSAVED = "Changing the password will save them"
 
 
@@ -50,7 +50,7 @@ class ChangeDbPasswordTest(e2elib.TuiTestCase):
         app.send("C-s")
 
     def select(self, app, title):
-        app.send("/")
+        app.send("C-w")
         app.wait_for("Search:")
         app.type(title)
         app.send("Enter")

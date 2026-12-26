@@ -66,7 +66,7 @@ void CommandBarWin::DrawActions(const PWSafeApp &app, WINDOW *win, const std::ve
     int total = 0;
     for (const Action &action : actions)
     {
-        if ((opts & action.m_mask) == 0)
+        if ((opts & action.m_mask) == 0 || !action.m_inBar)
             continue;
         total += (visible.empty() ? 0 : SPACER) + ActionWidth(action);
         visible.push_back(&action);
